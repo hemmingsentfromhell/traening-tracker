@@ -2,7 +2,9 @@ import { sql } from "./db";
 import { copenhagenToday, isoWeekFromDate } from "./dates";
 import { allExercises, getDay } from "./program";
 import { emptyProgress, normalizeProgress, strengthFromSets } from "./progress";
+import type { AppleWorkoutInput } from "./apple-workout";
 import type {
+  AppleWorkout,
   BodyLog,
   BootstrapPayload,
   PreviousPerformance,
@@ -39,6 +41,25 @@ type ProfileRow = {
   weekly_goal: number;
 };
 
+type AppleWorkoutRow = {
+  id: string;
+  source: string;
+  workout_type: string;
+  duration_minutes: string | number | null;
+  calories: string | number | null;
+  started_at: string | Date;
+  ended_at: string | Date | null;
+  avg_heart_rate: string | number | null;
+  distance_km: string | number | null;
+  notes: string | null;
+  local_date: string | Date;
+  iso_year: number;
+  iso_week: number;
+};
+
+const APPLE_OWNER_META = "apple_workout_owner";
+const PENDING_APPLE_OWNER = "pending:apple_workout";
+
 export function ownerKey(identity: VerifiedIdentity): string {
   return `${identity.stage}:${identity.sub}`;
 }
@@ -73,6 +94,24 @@ function mapSession(row: SessionRow): SessionRecord {
     progress: parseProgress(Number(row.day_id), row.progress),
     startedAt: asIso(row.started_at) ?? new Date().toISOString(),
     completedAt: asIso(row.completed_at),
+    localDate: asDate(row.local_date),
+    isoYear: Number(row.iso_year),
+    isoWeek: Number(row.iso_week),
+  };
+}
+
+function mapAppleWorkout(row: AppleWorkoutRow): AppleWorkout {
+  return {
+    id: row.id,
+    source: "apple_workout",
+    workoutType: row.workout_type,
+    durationMinutes: asNumber(row.duration_minutes),
+    calories: asNumber(row.calories),
+    startedAt: asIso(row.started_at) ?? new Date().toISOString(),
+    endedAt: asIso(row.ended_at),
+    avgHeartRate: asNumber(row.avg_heart_rate),
+    distanceKm: asNumber(row.distance_km),
+    notes: row.notes,
     localDate: asDate(row.local_date),
     isoYear: Number(row.iso_year),
     isoWeek: Number(row.iso_week),
@@ -354,17 +393,220 @@ function strengthFromHistory(history: SessionRecord[]): Record<string, StrengthP
   return byExercise;
 }
 
+async function readMeta(key: string): Promise<string | null> {
+  const rows = await sql<{ value: string }>("select value from app_meta where key = $1", [key]);
+  return rows[0]?.value ?? null;
+}
+
+async function writeMeta(key: string, value: string): Promise<void> {
+  await sql(
+    `insert into app_meta (key, value, updated_at)
+     values ($1, $2, now())
+     on conflict (key) do update set value = excluded.value, updated_at = now()`,
+    [key, value],
+  );
+}
+
+async function reassignAppleOwner(fromOwner: string, toOwner: string): Promise<void> {
+  if (fromOwner === toOwner) return;
+  await sql("update apple_workouts set owner_key = $2, updated_at = now() where owner_key = $1", [
+    fromOwner,
+    toOwner,
+  ]);
+  await sql("update body_logs set owner_key = $2, updated_at = now() where owner_key = $1", [
+    fromOwner,
+    toOwner,
+  ]);
+}
+
+export async function claimAppleWorkoutOwner(owner: string): Promise<void> {
+  const current = await readMeta(APPLE_OWNER_META);
+  if (!current) {
+    await writeMeta(APPLE_OWNER_META, owner);
+    await reassignAppleOwner(PENDING_APPLE_OWNER, owner);
+    return;
+  }
+  if (current === owner) {
+    await reassignAppleOwner(PENDING_APPLE_OWNER, owner);
+  }
+}
+
+export async function resolveAppleWorkoutOwner(): Promise<string> {
+  const claimed = await readMeta(APPLE_OWNER_META);
+  if (claimed) return claimed;
+  const profiles = await sql<{ owner_key: string }>("select owner_key from profiles order by created_at asc limit 2");
+  if (profiles.length === 1) {
+    await writeMeta(APPLE_OWNER_META, profiles[0].owner_key);
+    return profiles[0].owner_key;
+  }
+  return PENDING_APPLE_OWNER;
+}
+
+export async function listAppleWorkouts(owner: string, limit = 80): Promise<AppleWorkout[]> {
+  const rows = await sql<AppleWorkoutRow>(
+    `select id, source, workout_type, duration_minutes, calories, started_at, ended_at,
+            avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week
+     from apple_workouts
+     where owner_key = $1
+     order by started_at desc
+     limit $2`,
+    [owner, limit],
+  );
+  return rows.map(mapAppleWorkout);
+}
+
+export async function listWeekAppleWorkouts(
+  owner: string,
+  isoYear: number,
+  isoWeek: number,
+): Promise<AppleWorkout[]> {
+  const rows = await sql<AppleWorkoutRow>(
+    `select id, source, workout_type, duration_minutes, calories, started_at, ended_at,
+            avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week
+     from apple_workouts
+     where owner_key = $1 and iso_year = $2 and iso_week = $3
+     order by started_at asc`,
+    [owner, isoYear, isoWeek],
+  );
+  return rows.map(mapAppleWorkout);
+}
+
+async function findAppleWorkout(
+  owner: string,
+  startedAt: Date,
+  workoutType: string,
+): Promise<AppleWorkout | null> {
+  const rows = await sql<AppleWorkoutRow>(
+    `select id, source, workout_type, duration_minutes, calories, started_at, ended_at,
+            avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week
+     from apple_workouts
+     where owner_key = $1 and started_at = $2 and workout_type = $3
+     limit 1`,
+    [owner, startedAt.toISOString(), workoutType],
+  );
+  return rows[0] ? mapAppleWorkout(rows[0]) : null;
+}
+
+async function upsertBodyFromAppleWorkout(owner: string, input: AppleWorkoutInput): Promise<void> {
+  if (input.weightKg == null && input.muscleMassKg == null) return;
+  const existing = await sql<BodyRow>(
+    `select id, logged_on, weight_kg, muscle_mass_kg, body_fat_pct, note
+     from body_logs
+     where owner_key = $1 and logged_on = $2
+     order by created_at desc
+     limit 1`,
+    [owner, input.localDate],
+  );
+  if (existing[0]) {
+    const current = mapBody(existing[0]);
+    await updateBodyLog(owner, current.id, {
+      loggedOn: current.loggedOn,
+      weightKg: input.weightKg ?? current.weightKg,
+      muscleMassKg: input.muscleMassKg ?? current.muscleMassKg,
+      bodyFatPct: current.bodyFatPct,
+      note: current.note,
+    });
+    return;
+  }
+  let weightKg = input.weightKg;
+  if (weightKg == null) {
+    const latest = await sql<BodyRow>(
+      `select id, logged_on, weight_kg, muscle_mass_kg, body_fat_pct, note
+       from body_logs
+       where owner_key = $1
+       order by logged_on desc, created_at desc
+       limit 1`,
+      [owner],
+    );
+    weightKg = latest[0] ? mapBody(latest[0]).weightKg : null;
+  }
+  if (weightKg == null) return;
+  await addBodyLog(owner, {
+    loggedOn: input.localDate,
+    weightKg,
+    muscleMassKg: input.muscleMassKg,
+    bodyFatPct: null,
+    note: "Apple Workout",
+  });
+}
+
+export async function saveAppleWorkout(
+  input: AppleWorkoutInput,
+): Promise<{ workout: AppleWorkout; duplicate: boolean }> {
+  const owner = await resolveAppleWorkoutOwner();
+  await ensureUser(owner);
+  const existing = await findAppleWorkout(owner, input.startedAt, input.workoutType);
+  if (existing) {
+    await sql(
+      `update apple_workouts
+       set duration_minutes = coalesce($4, duration_minutes),
+           calories = coalesce($5, calories),
+           ended_at = coalesce($6, ended_at),
+           avg_heart_rate = coalesce($7, avg_heart_rate),
+           distance_km = coalesce($8, distance_km),
+           notes = coalesce($9, notes),
+           updated_at = now()
+       where owner_key = $1 and id = $2 and workout_type = $3`,
+      [
+        owner,
+        existing.id,
+        input.workoutType,
+        input.durationMinutes,
+        input.calories,
+        input.endedAt?.toISOString() ?? null,
+        input.avgHeartRate,
+        input.distanceKm,
+        input.notes,
+      ],
+    );
+    await upsertBodyFromAppleWorkout(owner, input);
+    const updated = await findAppleWorkout(owner, input.startedAt, input.workoutType);
+    return { workout: updated ?? existing, duplicate: true };
+  }
+
+  const id = crypto.randomUUID();
+  await sql(
+    `insert into apple_workouts
+      (id, owner_key, source, workout_type, duration_minutes, calories, started_at, ended_at,
+       avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week)
+     values ($1, $2, 'apple_workout', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [
+      id,
+      owner,
+      input.workoutType,
+      input.durationMinutes,
+      input.calories,
+      input.startedAt.toISOString(),
+      input.endedAt?.toISOString() ?? null,
+      input.avgHeartRate,
+      input.distanceKm,
+      input.notes,
+      input.localDate,
+      input.isoYear,
+      input.isoWeek,
+    ],
+  );
+  await upsertBodyFromAppleWorkout(owner, input);
+  const created = await findAppleWorkout(owner, input.startedAt, input.workoutType);
+  if (!created) throw new Error("apple workout missing after insert");
+  return { workout: created, duplicate: false };
+}
+
 export async function bootstrap(identity: VerifiedIdentity): Promise<BootstrapPayload> {
   const owner = ownerKey(identity);
   const profile = await ensureUser(owner);
+  await claimAppleWorkoutOwner(owner);
   const today = copenhagenToday();
   const { isoYear, isoWeek } = isoWeekFromDate(today);
-  const [activeSession, weekSessions, history, bodyLogs] = await Promise.all([
-    getActiveSession(owner),
-    listWeekSessions(owner, isoYear, isoWeek),
-    listHistory(owner),
-    listBodyLogs(owner),
-  ]);
+  const [activeSession, weekSessions, history, weekAppleWorkouts, appleWorkoutHistory, bodyLogs] =
+    await Promise.all([
+      getActiveSession(owner),
+      listWeekSessions(owner, isoYear, isoWeek),
+      listHistory(owner),
+      listWeekAppleWorkouts(owner, isoYear, isoWeek),
+      listAppleWorkouts(owner),
+      listBodyLogs(owner),
+    ]);
   return {
     viewerName: identity.kind === "person" ? identity.name : identity.name,
     simulated: identity.simulated,
@@ -372,6 +614,8 @@ export async function bootstrap(identity: VerifiedIdentity): Promise<BootstrapPa
     activeSession,
     weekSessions,
     history,
+    weekAppleWorkouts,
+    appleWorkoutHistory,
     bodyLogs,
     previousByExercise: previousFromHistory(history),
     strengthByExercise: strengthFromHistory(history),

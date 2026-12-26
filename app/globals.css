@@ -228,6 +228,19 @@ button {
   font-size: 0.8rem;
 }
 
+.badge-apple {
+  margin: 0;
+  background: #102433;
+  color: var(--blue);
+  border-color: #2a5570;
+}
+
+.sync-url {
+  word-break: break-all;
+  font-size: 0.9rem;
+  color: var(--blue);
+}
+
 .set-row {
   display: grid;
   grid-template-columns: 42px 1fr 1fr 56px;

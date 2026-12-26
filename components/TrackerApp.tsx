@@ -15,12 +15,15 @@ import { ExerciseDemo } from "@/components/ExerciseDemo";
 import { PROGRAM, getDay, type DayPlan, type Exercise } from "@/lib/program";
 import { bmi, countSteps, readyForMoreWeight } from "@/lib/progress";
 import type {
+  AppleWorkout,
   BodyLog,
   BootstrapPayload,
   SessionProgress,
   SessionRecord,
   SetLog,
 } from "@/lib/types";
+
+const APPLE_WORKOUT_WEBHOOK_URL = "https://traening-tracker.apps.grok.bot/api/webhooks/apple-workout";
 
 type Tab = "idag" | "uge" | "fremskridt" | "program";
 
@@ -516,16 +519,47 @@ function RestTimer() {
   );
 }
 
+function appleWorkoutSummary(workout: AppleWorkout): string {
+  const parts = [
+    workout.durationMinutes != null ? `${workout.durationMinutes} min` : null,
+    workout.calories != null ? `${workout.calories} kcal` : null,
+    workout.avgHeartRate != null ? `puls ${workout.avgHeartRate}` : null,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
 function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: number) => void }) {
   const monday = mondayOfIsoWeek(data.isoYear, data.isoWeek);
   const completedDays = new Set(
     data.weekSessions.filter((session) => session.status === "completed").map((session) => session.dayId),
   );
   const inProgressDay = data.activeSession?.dayId;
-  const doneCount = completedDays.size;
+  const appleCount = data.weekAppleWorkouts.length;
+  const appCount = data.weekSessions.filter((session) => session.status === "completed").length;
+  const activityDays = new Set([
+    ...data.weekSessions.filter((session) => session.status === "completed").map((session) => session.localDate),
+    ...data.weekAppleWorkouts.map((workout) => workout.localDate),
+  ]);
+  const doneCount = Math.max(completedDays.size, activityDays.size);
   const goal = data.profile.weeklyGoal;
   const goalReached = doneCount >= goal;
   const [openId, setOpenId] = useState<string | null>(null);
+  const historyItems = [
+    ...data.history.map((session) => ({
+      kind: "session" as const,
+      id: session.id,
+      date: session.localDate,
+      sort: session.completedAt ?? session.startedAt,
+      session,
+    })),
+    ...data.appleWorkoutHistory.map((workout) => ({
+      kind: "apple" as const,
+      id: workout.id,
+      date: workout.localDate,
+      sort: workout.startedAt,
+      workout,
+    })),
+  ].sort((a, b) => b.sort.localeCompare(a.sort));
 
   return (
     <div className="stack">
@@ -538,7 +572,8 @@ function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: 
           {WEEKDAY_LABELS.map((label, index) => {
             const date = addDays(monday, index);
             const sessions = data.weekSessions.filter((session) => session.localDate === date);
-            const done = sessions.some((session) => session.status === "completed");
+            const apple = data.weekAppleWorkouts.some((workout) => workout.localDate === date);
+            const done = sessions.some((session) => session.status === "completed") || apple;
             const progress = sessions.some((session) => session.status === "in_progress");
             return (
               <div key={label} className={`week-day ${date === data.today ? "today" : ""}`}>
@@ -556,6 +591,10 @@ function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: 
           Ugens mål: {Math.min(doneCount, goal)}/{goal}
         </strong>
         <p className="muted" style={{ marginTop: 6 }}>
+          Ugens aktivitet: {appCount + appleCount} træning{appCount + appleCount === 1 ? "" : "er"}
+          {` (${appCount} i appen · ${appleCount} fra Apple Workout)`}
+        </p>
+        <p className="muted" style={{ marginTop: 6 }}>
           {goalReached
             ? doneCount >= 4
               ? "Alle 4 dage er gennemført. Stærk uge."
@@ -563,6 +602,15 @@ function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: 
             : `Dag 2 er valgfri ved 3 dage. ${Math.max(goal - doneCount, 0)} træning${goal - doneCount === 1 ? "" : "er"} tilbage til målet.`}
         </p>
       </div>
+
+      {data.weekAppleWorkouts.length > 0 ? (
+        <div className="stack">
+          <h2 className="section-title">Apple Workout i denne uge</h2>
+          {data.weekAppleWorkouts.map((workout) => (
+            <AppleWorkoutCard key={workout.id} workout={workout} />
+          ))}
+        </div>
+      ) : null}
 
       {PROGRAM.map((day) => {
         const done = completedDays.has(day.id);
@@ -587,8 +635,12 @@ function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: 
       })}
 
       <h2 className="section-title">Historik</h2>
-      {data.history.length === 0 ? <p className="muted">Ingen afsluttede træninger endnu.</p> : null}
-      {data.history.map((session) => {
+      {historyItems.length === 0 ? <p className="muted">Ingen afsluttede træninger endnu.</p> : null}
+      {historyItems.map((item) => {
+        if (item.kind === "apple") {
+          return <AppleWorkoutCard key={item.id} workout={item.workout} />;
+        }
+        const session = item.session;
         const day = getDay(session.dayId);
         const open = openId === session.id;
         return (
@@ -606,6 +658,19 @@ function WeekView({ data, onStart }: { data: BootstrapPayload; onStart: (dayId: 
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function AppleWorkoutCard({ workout }: { workout: AppleWorkout }) {
+  const summary = appleWorkoutSummary(workout);
+  return (
+    <div className="card">
+      <span className="badge badge-apple">Apple Workout</span>
+      <strong style={{ display: "block", marginTop: 8 }}>{workout.workoutType}</strong>
+      <p className="muted">{formatDanishDate(workout.localDate)}</p>
+      {summary ? <p className="muted">{summary}</p> : null}
+      {workout.notes ? <p className="note">{workout.notes}</p> : null}
     </div>
   );
 }
@@ -859,6 +924,7 @@ function ProgramView({
   const [goal, setGoal] = useState(data.profile.weeklyGoal);
   return (
     <div className="stack">
+      <AppleWorkoutSyncCard />
       <div className="card form-grid">
         <h2>Dit program</h2>
         <p className="muted">Hver dag tager ca. 60 minutter. Højde bruges til BMI.</p>
@@ -920,6 +986,31 @@ function ProgramView({
           </button>
         </article>
       ))}
+    </div>
+  );
+}
+
+function AppleWorkoutSyncCard() {
+  return (
+    <div className="card stack">
+      <h2>Apple Workout-synk</h2>
+      <p className="muted">
+        Når en træning slutter på Apple Watch, kan en iPhone-genvej sende den hertil. Tokenet ligger i
+        appens Secrets og vises ikke her.
+      </p>
+      <p>
+        <strong>Webhook-URL</strong>
+      </p>
+      <p className="sync-url">{APPLE_WORKOUT_WEBHOOK_URL}</p>
+      <p className="muted">
+        Metode: POST. Header: <code>Authorization: Bearer &lt;token&gt;</code> eller{" "}
+        <code>X-Webhook-Token: &lt;token&gt;</code>.
+      </p>
+      <p className="muted">
+        JSON-felter: workoutType, durationMinutes, calories, startedAt, endedAt, avgHeartRate,
+        distanceKm, weightKg, muscleMassKg, notes. Tal må gerne komme som tekst, fx “55 min” eller
+        “126,5”.
+      </p>
     </div>
   );
 }
