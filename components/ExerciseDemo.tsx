@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 type DemoSpec = {
   title: string;
@@ -146,6 +146,12 @@ const DEMOS: Record<string, DemoSpec> = {
   },
 };
 
+const DUR = "2.6s";
+const LIME = "#c8ff3d";
+const GEAR = "#6ec8ff";
+const MACHINE = "#3a4658";
+const AMBER = "#ffbf47";
+
 export function hasExerciseDemo(exerciseId: string): boolean {
   return exerciseId in DEMOS;
 }
@@ -180,77 +186,75 @@ export function ExerciseDemo({ exerciseId, compact = false }: { exerciseId: stri
 }
 
 function DemoSvg({ exerciseId, title }: { exerciseId: string; title: string }) {
+  const markerId = `demo-arrow-${exerciseId}`;
   return (
-    <svg className="demo-svg" viewBox="0 0 320 180" role="img" aria-label={`Animeret udførelse af ${title}`}>
-      <rect width="320" height="180" rx="16" fill="#0d1218" />
-      <path d="M18 156 H302" stroke="#2b3644" strokeWidth="3" strokeLinecap="round" />
-      {renderScene(exerciseId)}
+    <svg className="demo-svg" viewBox="0 0 360 210" role="img" aria-label={`Animeret udførelse af ${title}`}>
+      <rect width="360" height="210" rx="16" fill="#0d1218" />
+      <path d="M22 186 H338" stroke="#2b3644" strokeWidth="3" strokeLinecap="round" />
+      <Defs markerId={markerId} />
+      {renderScene(exerciseId, markerId)}
     </svg>
   );
 }
 
-function renderScene(exerciseId: string) {
+function renderScene(exerciseId: string, markerId: string) {
   switch (exerciseId) {
     case "d1-benpres":
-      return <Benpres />;
+      return <Benpres markerId={markerId} />;
     case "d1-baenkpres":
-      return <Baenkpres />;
+      return <Baenkpres markerId={markerId} />;
     case "d1-lat-pulldown":
-      return <LatPulldown />;
+      return <LatPulldown markerId={markerId} />;
     case "d1-leg-curl":
-      return <LegCurl />;
+      return <LegCurl markerId={markerId} />;
     case "d1-face-pulls":
-      return <FacePulls />;
+      return <FacePulls markerId={markerId} />;
     case "d1-planke":
       return <Planke />;
     case "d3-roning":
-      return <Kabelroning />;
+      return <Kabelroning markerId={markerId} />;
     case "d3-skulderpres":
-      return <Skulderpres />;
+      return <Skulderpres markerId={markerId} />;
     case "d3-bagskulder":
-      return <Bagskulder />;
+      return <Bagskulder markerId={markerId} />;
     case "d3-triceps":
-      return <Triceps />;
+      return <Triceps markerId={markerId} />;
     case "d3-biceps":
-      return <Biceps />;
+      return <Biceps markerId={markerId} />;
     case "d3-pallof":
-      return <Pallof />;
+      return <Pallof markerId={markerId} />;
     case "d4-goblet":
-      return <Goblet />;
+      return <Goblet markerId={markerId} />;
     case "d4-hip-thrust":
-      return <HipThrust />;
+      return <HipThrust markerId={markerId} />;
     case "d4-back-ext":
-      return <BackExt />;
+      return <BackExt markerId={markerId} />;
     case "d4-calf":
-      return <CalfRaise />;
+      return <CalfRaise markerId={markerId} />;
     case "d4-dead-bug":
-      return <DeadBug />;
+      return <DeadBug markerId={markerId} />;
     default:
       return null;
   }
 }
 
-function Loop({
-  children,
-  values,
-  dur = "2.4s",
-  type = "translate",
-}: {
-  children: ReactNode;
-  values: string;
-  dur?: string;
-  type?: "translate" | "rotate";
-}) {
-  return (
-    <g>
-      {children}
-      <animateTransform attributeName="transform" type={type} values={values} dur={dur} repeatCount="indefinite" />
-    </g>
-  );
+function loop(start: number, end: number) {
+  return `${start};${end};${start}`;
 }
 
-function Head({ x, y }: { x: number; y: number }) {
-  return <circle cx={x} cy={y} r="9" fill="#c8ff3d" />;
+function Motion({ attributeName, from, to }: { attributeName: string; from: number; to: number }) {
+  if (from === to) return null;
+  return (
+    <animate
+      attributeName={attributeName}
+      values={loop(from, to)}
+      dur={DUR}
+      repeatCount="indefinite"
+      calcMode="spline"
+      keyTimes="0;0.5;1"
+      keySplines="0.45 0 0.2 1;0.45 0 0.2 1"
+    />
+  );
 }
 
 function Bone({
@@ -258,144 +262,234 @@ function Bone({
   y1,
   x2,
   y2,
+  x1b = x1,
+  y1b = y1,
+  x2b = x2,
+  y2b = y2,
   w = 7,
+  stroke = LIME,
 }: {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
+  x1b?: number;
+  y1b?: number;
+  x2b?: number;
+  y2b?: number;
   w?: number;
+  stroke?: string;
 }) {
-  return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#c8ff3d" strokeWidth={w} strokeLinecap="round" />;
-}
-
-function Arrow({ d }: { d: string }) {
   return (
-    <path d={d} fill="none" stroke="#ffbf47" strokeWidth="3" strokeLinecap="round" markerEnd="url(#arrow)">
-      <animate attributeName="opacity" values="0.35;1;0.35" dur="2.4s" repeatCount="indefinite" />
-    </path>
+    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={w} strokeLinecap="round">
+      <Motion attributeName="x1" from={x1} to={x1b} />
+      <Motion attributeName="y1" from={y1} to={y1b} />
+      <Motion attributeName="x2" from={x2} to={x2b} />
+      <Motion attributeName="y2" from={y2} to={y2b} />
+    </line>
   );
 }
 
-function Defs() {
+function Head({ x, y, xb = x, yb = y }: { x: number; y: number; xb?: number; yb?: number }) {
+  return (
+    <circle cx={x} cy={y} r="10" fill={LIME}>
+      <Motion attributeName="cx" from={x} to={xb} />
+      <Motion attributeName="cy" from={y} to={yb} />
+    </circle>
+  );
+}
+
+function Dot({
+  x,
+  y,
+  xb = x,
+  yb = y,
+  r = 5,
+  fill = LIME,
+}: {
+  x: number;
+  y: number;
+  xb?: number;
+  yb?: number;
+  r?: number;
+  fill?: string;
+}) {
+  return (
+    <circle cx={x} cy={y} r={r} fill={fill}>
+      <Motion attributeName="cx" from={x} to={xb} />
+      <Motion attributeName="cy" from={y} to={yb} />
+    </circle>
+  );
+}
+
+function GearRect({
+  x,
+  y,
+  w,
+  h,
+  xb = x,
+  yb = y,
+  rx = 3,
+  fill = GEAR,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  xb?: number;
+  yb?: number;
+  rx?: number;
+  fill?: string;
+}) {
+  return (
+    <rect x={x} y={y} width={w} height={h} rx={rx} fill={fill}>
+      <Motion attributeName="x" from={x} to={xb} />
+      <Motion attributeName="y" from={y} to={yb} />
+    </rect>
+  );
+}
+
+function Defs({ markerId }: { markerId: string }) {
   return (
     <defs>
-      <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-        <path d="M0 0 L8 4 L0 8 Z" fill="#ffbf47" />
+      <marker id={markerId} markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0 0 L8 4 L0 8 Z" fill={AMBER} />
       </marker>
     </defs>
   );
 }
 
+function Arrow({ d, markerId }: { d: string; markerId: string }) {
+  return (
+    <path d={d} fill="none" stroke={AMBER} strokeWidth="3" strokeLinecap="round" markerEnd={`url(#${markerId})`}>
+      <animate attributeName="opacity" values="0.35;1;0.35" dur={DUR} repeatCount="indefinite" />
+    </path>
+  );
+}
+
 function Label({ x, y, text }: { x: number; y: number; text: string }) {
   return (
-    <text x={x} y={y} fill="#9aabbc" fontSize="11" fontFamily="sans-serif">
+    <text x={x} y={y} fill="#9aabbc" fontSize="12" fontFamily="sans-serif">
       {text}
     </text>
   );
 }
 
-function Benpres() {
+function Dumbbell({ x, y, xb = x, yb = y }: { x: number; y: number; xb?: number; yb?: number }) {
   return (
     <g>
-      <Defs />
-      <path d="M42 128 L78 78 L92 86 L58 136 Z" fill="#3a4658" />
-      <rect x="36" y="128" width="70" height="10" rx="3" fill="#3a4658" />
-      <Head x={70} y={62} />
-      <Bone x1={74} y1={72} x2={92} y2={104} />
-      <Bone x1={78} y1={84} x2={58} y2={100} />
-      <Loop values="0 0; 16 -14; 0 0">
-        <Bone x1={92} y1={104} x2={128} y2={122} />
-        <Bone x1={128} y1={122} x2={176} y2={78} />
-        <rect x="188" y="42" width="14" height="86" rx="3" fill="#6ec8ff" transform="rotate(18 195 85)" />
-        <circle cx="178" cy="74" r="6" fill="#c8ff3d" />
-      </Loop>
-      <Arrow d="M230 78 H278" />
-      <Label x={228} y={64} text="pres" />
-      <Label x={196} y={36} text="fødder højt" />
+      <GearRect x={x} y={y} w={8} h={18} xb={xb} yb={yb} rx={2} />
+      <GearRect x={x + 16} y={y} w={8} h={18} xb={xb + 16} yb={yb} rx={2} />
+      <Bone x1={x + 6} y1={y + 9} x2={x + 18} y2={y + 9} x1b={xb + 6} y1b={yb + 9} x2b={xb + 18} y2b={yb + 9} w={4} stroke={GEAR} />
     </g>
   );
 }
 
-function Baenkpres() {
+function Benpres({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="48" y="108" width="200" height="12" rx="4" fill="#3a4658" />
-      <rect x="62" y="120" width="10" height="36" fill="#3a4658" />
-      <rect x="220" y="120" width="10" height="36" fill="#3a4658" />
-      <Head x={78} y={96} />
-      <Bone x1={88} y1={100} x2={168} y2={104} />
-      <Bone x1={168} y1={104} x2={198} y2={128} />
-      <Loop values="0 0; 0 -28; 0 0">
-        <Bone x1={118} y1={102} x2={118} y2={78} />
-        <Bone x1={148} y1={102} x2={148} y2={78} />
-        <rect x="108" y="70" width="20" height="8" rx="2" fill="#6ec8ff" />
-        <rect x="138" y="70" width="20" height="8" rx="2" fill="#6ec8ff" />
-      </Loop>
-      <Arrow d="M250 96 V48" />
-      <Label x={236} y={40} text="pres op" />
+      <path d="M48 168 L92 78 L112 88 L70 176 Z" fill={MACHINE} />
+      <rect x="42" y="166" width="86" height="12" rx="3" fill={MACHINE} />
+      <path d="M214 58 L292 168" stroke="#2b3644" strokeWidth="8" strokeLinecap="round" />
+      <Head x={86} y={70} />
+      <Bone x1={96} y1={82} x2={124} y2={128} />
+      <Bone x1={108} y1={98} x2={86} y2={118} />
+      <Bone x1={124} y1={128} x2={176} y2={112} x2b={214} y2b={98} />
+      <Bone x1={176} y1={112} x2={214} y2={78} x1b={214} y1b={98} x2b={262} y2b={62} />
+      <Dot x={214} y={78} xb={262} yb={62} r={6} />
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0 0; 46 -16; 0 0" dur={DUR} repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.2 1;0.45 0 0.2 1" />
+        <rect x="222" y="36" width="16" height="92" rx="4" fill={GEAR} transform="rotate(22 230 82)" />
+      </g>
+      <Arrow d="M292 92 H334" markerId={markerId} />
+      <Label x={248} y={28} text="fødder højt" />
+      <Label x={292} y={80} text="pres" />
     </g>
   );
 }
 
-function LatPulldown() {
+function Baenkpres({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="148" y="22" width="8" height="28" fill="#3a4658" />
-      <Loop values="0 0; 0 36; 0 0">
-        <rect x="96" y="48" width="112" height="8" rx="3" fill="#6ec8ff" />
-        <Bone x1={118} y1={56} x2={118} y2={78} />
-        <Bone x1={186} y1={56} x2={186} y2={78} />
-      </Loop>
-      <Head x={152} y={78} />
-      <Bone x1={152} y1={88} x2={152} y2={124} />
-      <Bone x1={152} y1={124} x2={128} y2={156} />
-      <Bone x1={152} y1={124} x2={176} y2={156} />
-      <rect x="124" y="124" width="56" height="10" rx="3" fill="#3a4658" />
-      <Arrow d="M230 52 V108" />
-      <Label x={236} y={86} text="træk ned" />
-      <Label x={28} y={40} text="skulderblade ned" />
+      <rect x="58" y="128" width="210" height="12" rx="4" fill={MACHINE} />
+      <rect x="74" y="140" width="12" height="46" fill={MACHINE} />
+      <rect x="236" y="140" width="12" height="46" fill={MACHINE} />
+      <Head x={86} y={112} />
+      <Bone x1={98} y1={118} x2={188} y2={124} />
+      <Bone x1={188} y1={124} x2={228} y2={124} />
+      <Bone x1={228} y1={124} x2={248} y2={168} />
+      <Bone x1={248} y1={168} x2={268} y2={168} />
+      <Bone x1={128} y1={120} x2={118} y2={148} x2b={132} y2b={92} />
+      <Bone x1={118} y1={148} x2={128} y2={112} x1b={132} y1b={92} x2b={136} y2b={62} />
+      <Dumbbell x={116} y={102} xb={124} yb={52} />
+      <Arrow d="M292 118 V62" markerId={markerId} />
+      <Label x={276} y={52} text="pres op" />
+      <Label x={58} y={36} text="fødder i gulvet" />
     </g>
   );
 }
 
-function LegCurl() {
+function LatPulldown({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="48" y="92" width="170" height="12" rx="4" fill="#3a4658" />
-      <Head x={70} y={80} />
-      <Bone x1={80} y1={86} x2={168} y2={90} />
-      <Bone x1={168} y1={90} x2={214} y2={92} />
-      <Loop values="0 214 92; -70 214 92; 0 214 92" type="rotate">
-        <Bone x1={214} y1={92} x2={258} y2={92} />
-        <circle cx="262" cy="92" r="6" fill="#6ec8ff" />
-      </Loop>
-      <Arrow d="M268 120 Q286 92 268 64" />
-      <Label x={232} y={48} text="hæl mod balde" />
+      <rect x="174" y="18" width="10" height="28" fill={MACHINE} />
+      <rect x="148" y="148" width="64" height="12" rx="3" fill={MACHINE} />
+      <rect x="156" y="160" width="10" height="26" fill={MACHINE} />
+      <rect x="194" y="160" width="10" height="26" fill={MACHINE} />
+      <Head x={180} y={72} />
+      <Bone x1={180} y1={84} x2={180} y2={142} />
+      <Bone x1={180} y1={142} x2={156} y2={186} />
+      <Bone x1={180} y1={142} x2={204} y2={186} />
+      <Bone x1={180} y1={98} x2={142} y2={74} x2b={132} y2b={124} />
+      <Bone x1={180} y1={98} x2={218} y2={74} x2b={228} y2b={124} />
+      <Bone x1={142} y1={74} x2={128} y2={46} x1b={132} y1b={124} x2b={138} y2b={118} />
+      <Bone x1={218} y1={74} x2={232} y2={46} x1b={228} y1b={124} x2b={222} y2b={118} />
+      <GearRect x={112} y={38} w={136} h={8} yb={114} />
+      <Dot x={128} y={46} xb={138} yb={118} />
+      <Dot x={232} y={46} xb={222} yb={118} />
+      <Arrow d="M268 52 V112" markerId={markerId} />
+      <Label x={276} y={88} text="træk ned" />
+      <Label x={28} y={36} text="stang til bryst" />
+      <Label x={28} y={54} text="ikke bag nakken" />
     </g>
   );
 }
 
-function FacePulls() {
+function LegCurl({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="268" y="36" width="10" height="120" fill="#3a4658" />
-      <circle cx="273" cy="62" r="6" fill="#6ec8ff" />
-      <Head x={118} y={52} />
-      <Bone x1={118} y1={62} x2={118} y2={112} />
-      <Bone x1={118} y1={112} x2={100} y2={156} />
-      <Bone x1={118} y1={112} x2={136} y2={156} />
-      <Loop values="0 0; -36 -6; 0 0">
-        <Bone x1={118} y1={74} x2={156} y2={58} />
-        <Bone x1={156} y1={58} x2={206} y2={62} />
-        <path d="M206 62 H268" stroke="#6ec8ff" strokeWidth="3" />
-      </Loop>
-      <Arrow d="M200 42 H140" />
-      <Label x={28} y={40} text="albuer højt · træk til ansigt" />
+      <rect x="46" y="118" width="196" height="12" rx="4" fill={MACHINE} />
+      <rect x="62" y="130" width="12" height="56" fill={MACHINE} />
+      <rect x="206" y="130" width="12" height="56" fill={MACHINE} />
+      <Head x={70} y={98} />
+      <Bone x1={82} y1={104} x2={168} y2={110} />
+      <Bone x1={168} y1={110} x2={214} y2={112} />
+      <Dot x={214} y={112} r={5} />
+      <Bone x1={214} y1={112} x2={272} y2={114} x2b={248} y2b={68} />
+      <Dot x={278} y={114} xb={254} yb={62} r={7} fill={GEAR} />
+      <Arrow d="M292 132 Q318 96 286 62" markerId={markerId} />
+      <Label x={214} y={48} text="hæl mod balde" />
+      <Label x={46} y={36} text="hofter nede" />
+    </g>
+  );
+}
+
+function FacePulls({ markerId }: { markerId: string }) {
+  return (
+    <g>
+      <rect x="312" y="36" width="12" height="150" fill={MACHINE} />
+      <circle cx="318" cy="78" r="7" fill={GEAR} />
+      <Head x={118} y={62} />
+      <Bone x1={118} y1={74} x2={122} y2={128} />
+      <Bone x1={122} y1={128} x2={104} y2={186} />
+      <Bone x1={122} y1={128} x2={142} y2={186} />
+      <Bone x1={120} y1={88} x2={168} y2={92} x2b={150} y2b={70} />
+      <Bone x1={168} y1={92} x2={214} y2={86} x1b={150} y1b={70} x2b={132} y2b={62} />
+      <Bone x1={214} y1={86} x2={318} y2={78} x1b={132} y1b={62} stroke={GEAR} w={3} />
+      <Dot x={214} y={86} xb={132} yb={62} />
+      <Arrow d="M250 58 H168" markerId={markerId} />
+      <Label x={28} y={36} text="albuer højt" />
+      <Label x={28} y={54} text="træk til ansigt" />
     </g>
   );
 }
@@ -403,262 +497,236 @@ function FacePulls() {
 function Planke() {
   return (
     <g>
-      <Defs />
-      <Head x={58} y={92} />
-      <Bone x1={68} y1={96} x2={168} y2={104} />
-      <Bone x1={168} y1={104} x2={236} y2={112} />
-      <Bone x1={78} y1={100} x2={70} y2={132} />
-      <Bone x1={70} y1={132} x2={92} y2={148} />
-      <Bone x1={236} y1={112} x2={258} y2={148} />
-      <path d="M58 84 H236" stroke="#ffbf47" strokeWidth="2" strokeDasharray="5 5">
-        <animate attributeName="opacity" values="0.4;1;0.4" dur="2.4s" repeatCount="indefinite" />
+      <Head x={62} y={108} />
+      <Bone x1={74} y1={114} x2={176} y2={122} />
+      <Bone x1={176} y1={122} x2={248} y2={130} />
+      <Bone x1={86} y1={118} x2={78} y2={156} />
+      <Bone x1={78} y1={156} x2={108} y2={168} />
+      <Bone x1={248} y1={130} x2={272} y2={168} />
+      <Bone x1={272} y1={168} x2={292} y2={168} />
+      <path d="M62 96 H268" stroke={AMBER} strokeWidth="2" strokeDasharray="6 6">
+        <animate attributeName="opacity" values="0.35;1;0.35" dur={DUR} repeatCount="indefinite" />
       </path>
-      <Label x={96} y={72} text="lige linje · spænd mave og balder" />
+      <Label x={78} y={84} text="lige linje · spænd mave og balder" />
+      <Label x={78} y={48} text="hold · undgå at hænge i lænden" />
     </g>
   );
 }
 
-function Kabelroning() {
+function Kabelroning({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="250" y="70" width="10" height="86" fill="#3a4658" />
-      <rect x="78" y="118" width="78" height="10" rx="3" fill="#3a4658" />
-      <rect x="86" y="128" width="10" height="28" fill="#3a4658" />
-      <Head x={108} y={62} />
-      <Bone x1={108} y1={72} x2={112} y2={116} />
-      <Bone x1={112} y1={116} x2={148} y2={128} />
-      <Bone x1={148} y1={128} x2={148} y2={156} />
-      <Loop values="0 0; -34 0; 0 0">
-        <Bone x1={112} y1={86} x2={150} y2={92} />
-        <Bone x1={150} y1={92} x2={206} y2={92} />
-        <path d="M206 92 H250" stroke="#6ec8ff" strokeWidth="3" />
-      </Loop>
-      <Arrow d="M200 64 H140" />
-      <Label x={28} y={40} text="sid højt · træk albuer bagud" />
+      <rect x="292" y="78" width="12" height="108" fill={MACHINE} />
+      <circle cx="298" cy="112" r="7" fill={GEAR} />
+      <rect x="86" y="142" width="92" height="12" rx="3" fill={MACHINE} />
+      <rect x="98" y="154" width="12" height="32" fill={MACHINE} />
+      <Head x={124} y={72} />
+      <Bone x1={126} y1={84} x2={132} y2={136} />
+      <Bone x1={132} y1={136} x2={176} y2={148} />
+      <Bone x1={176} y1={148} x2={176} y2={186} />
+      <Bone x1={130} y1={100} x2={176} y2={108} x2b={118} y2b={112} />
+      <Bone x1={176} y1={108} x2={228} y2={112} x1b={118} y1b={112} x2b={148} y2b={112} />
+      <Bone x1={228} y1={112} x2={298} y2={112} x1b={148} y1b={112} stroke={GEAR} w={3} />
+      <Dot x={228} y={112} xb={148} yb={112} />
+      <Arrow d="M236 86 H168" markerId={markerId} />
+      <Label x={28} y={36} text="sid højt" />
+      <Label x={28} y={54} text="træk albuer bagud" />
     </g>
   );
 }
 
-function Skulderpres() {
+function Skulderpres({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="118" y="78" width="14" height="70" rx="4" fill="#3a4658" />
-      <rect x="108" y="118" width="70" height="10" rx="3" fill="#3a4658" />
-      <Head x={148} y={58} />
-      <Bone x1={148} y1={68} x2={148} y2={116} />
-      <Bone x1={148} y1={116} x2={128} y2={156} />
-      <Bone x1={148} y1={116} x2={170} y2={156} />
-      <Loop values="0 0; 0 -32; 0 0">
-        <Bone x1={148} y1={80} x2={118} y2={80} />
-        <Bone x1={148} y1={80} x2={178} y2={80} />
-        <rect x="108" y="74" width="16" height="8" rx="2" fill="#6ec8ff" />
-        <rect x="172" y="74" width="16" height="8" rx="2" fill="#6ec8ff" />
-      </Loop>
-      <Arrow d="M214 88 V40" />
-      <Label x={200} y={32} text="pres op" />
-      <Label x={28} y={40} text="rygstøtte" />
+      <rect x="148" y="78" width="16" height="86" rx="4" fill={MACHINE} />
+      <rect x="128" y="142" width="86" height="12" rx="3" fill={MACHINE} />
+      <rect x="140" y="154" width="12" height="32" fill={MACHINE} />
+      <rect x="190" y="154" width="12" height="32" fill={MACHINE} />
+      <Head x={176} y={62} />
+      <Bone x1={176} y1={74} x2={176} y2={136} />
+      <Bone x1={176} y1={136} x2={154} y2={186} />
+      <Bone x1={176} y1={136} x2={198} y2={186} />
+      <Bone x1={176} y1={90} x2={146} y2={108} x2b={150} y2b={58} />
+      <Bone x1={176} y1={90} x2={206} y2={108} x2b={202} y2b={58} />
+      <Bone x1={146} y1={108} x2={138} y2={86} x1b={150} y1b={58} x2b={148} y2b={28} />
+      <Bone x1={206} y1={108} x2={214} y2={86} x1b={202} y1b={58} x2b={204} y2b={28} />
+      <Dumbbell x={126} y={76} xb={136} yb={18} />
+      <Dumbbell x={202} y={76} xb={192} yb={18} />
+      <Arrow d="M248 108 V48" markerId={markerId} />
+      <Label x={236} y={40} text="pres op" />
+      <Label x={28} y={36} text="rygstøtte" />
     </g>
   );
 }
 
-function Bagskulder() {
+function Bagskulder({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <Head x={160} y={48} />
-      <Bone x1={160} y1={58} x2={160} y2={112} />
-      <Bone x1={160} y1={112} x2={140} y2={156} />
-      <Bone x1={160} y1={112} x2={180} y2={156} />
-      <Loop values="0 160 78; -28 160 78; 0 160 78" type="rotate">
-        <Bone x1={160} y1={78} x2={108} y2={86} />
-        <rect x="96" y="80" width="14" height="8" rx="2" fill="#6ec8ff" />
-      </Loop>
-      <Loop values="0 160 78; 28 160 78; 0 160 78" type="rotate">
-        <Bone x1={160} y1={78} x2={212} y2={86} />
-        <rect x="210" y="80" width="14" height="8" rx="2" fill="#6ec8ff" />
-      </Loop>
-      <Label x={86} y={36} text="åbn bagud · klem skulderblade" />
+      <Head x={180} y={52} />
+      <Bone x1={180} y1={64} x2={180} y2={124} />
+      <Bone x1={180} y1={124} x2={158} y2={186} />
+      <Bone x1={180} y1={124} x2={202} y2={186} />
+      <Bone x1={180} y1={86} x2={148} y2={108} x2b={118} y2b={78} />
+      <Bone x1={180} y1={86} x2={212} y2={108} x2b={242} y2b={78} />
+      <Bone x1={148} y1={108} x2={132} y2={128} x1b={118} y1b={78} x2b={96} y2b={86} />
+      <Bone x1={212} y1={108} x2={228} y2={128} x1b={242} y1b={78} x2b={264} y2b={86} />
+      <Dumbbell x={120} y={120} xb={84} yb={76} />
+      <Dumbbell x={216} y={120} xb={252} yb={76} />
+      <Arrow d="M118 64 H78" markerId={markerId} />
+      <Arrow d="M242 64 H282" markerId={markerId} />
+      <Label x={96} y={36} text="åbn bagud · klem skulderblade" />
     </g>
   );
 }
 
-function Triceps() {
+function Triceps({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="214" y="24" width="10" height="50" fill="#3a4658" />
-      <Head x={128} y={48} />
-      <Bone x1={128} y1={58} x2={128} y2={112} />
-      <Bone x1={128} y1={112} x2={112} y2={156} />
-      <Bone x1={128} y1={112} x2={146} y2={156} />
-      <Bone x1={128} y1={74} x2={156} y2={86} />
-      <Loop values="0 156 86; 55 156 86; 0 156 86" type="rotate">
-        <Bone x1={156} y1={86} x2={196} y2={86} />
-        <path d="M196 86 H214 V40" stroke="#6ec8ff" strokeWidth="3" fill="none" />
-      </Loop>
-      <Arrow d="M236 70 V118" />
-      <Label x={28} y={40} text="albuer tæt på kroppen" />
+      <rect x="268" y="22" width="12" height="58" fill={MACHINE} />
+      <circle cx="274" cy="48" r="7" fill={GEAR} />
+      <Head x={132} y={58} />
+      <Bone x1={132} y1={70} x2={136} y2={128} />
+      <Bone x1={136} y1={128} x2={118} y2={186} />
+      <Bone x1={136} y1={128} x2={154} y2={186} />
+      <Bone x1={134} y1={86} x2={168} y2={98} />
+      <Bone x1={168} y1={98} x2={196} y2={72} x2b={176} y2b={138} />
+      <Bone x1={196} y1={72} x2={274} y2={48} x1b={176} y1b={138} stroke={GEAR} w={3} />
+      <Dot x={196} y={72} xb={176} yb={138} />
+      <Arrow d="M214 78 V138" markerId={markerId} />
+      <Label x={28} y={36} text="albuer tæt på kroppen" />
     </g>
   );
 }
 
-function Biceps() {
+function Biceps({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <Head x={150} y={46} />
-      <Bone x1={150} y1={56} x2={150} y2={112} />
-      <Bone x1={150} y1={112} x2={132} y2={156} />
-      <Bone x1={150} y1={112} x2={168} y2={156} />
-      <Bone x1={150} y1={74} x2={168} y2={108} />
-      <Loop values="0 168 108; -110 168 108; 0 168 108" type="rotate">
-        <Bone x1={168} y1={108} x2={168} y2={142} />
-        <rect x="160" y="140" width="16" height="8" rx="2" fill="#6ec8ff" />
-      </Loop>
-      <Arrow d="M206 132 Q224 96 206 64" />
-      <Label x={28} y={40} text="albuer stille" />
+      <Head x={156} y={52} />
+      <Bone x1={156} y1={64} x2={156} y2={124} />
+      <Bone x1={156} y1={124} x2={136} y2={186} />
+      <Bone x1={156} y1={124} x2={176} y2={186} />
+      <Bone x1={156} y1={82} x2={178} y2={118} />
+      <Bone x1={178} y1={118} x2={186} y2={162} x2b={168} y2b={78} />
+      <Dumbbell x={174} y={154} xb={156} yb={68} />
+      <Arrow d="M214 154 Q236 112 214 74" markerId={markerId} />
+      <Label x={28} y={36} text="albuer stille" />
     </g>
   );
 }
 
-function Pallof() {
+function Pallof({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="36" y="40" width="10" height="116" fill="#3a4658" />
-      <Head x={176} y={48} />
-      <Bone x1={176} y1={58} x2={176} y2={112} />
-      <Bone x1={176} y1={112} x2={158} y2={156} />
-      <Bone x1={176} y1={112} x2={194} y2={156} />
-      <Loop values="0 0; 34 0; 0 0">
-        <Bone x1={176} y1={78} x2={148} y2={86} />
-        <Bone x1={148} y1={86} x2={118} y2={86} />
-        <circle cx="114" cy="86" r="5" fill="#c8ff3d" />
-        <path d="M114 86 H46" stroke="#6ec8ff" strokeWidth="3" />
-      </Loop>
-      <Arrow d="M128 62 H196" />
-      <Label x={188} y={36} text="pres frem · hofte stille" />
+      <rect x="36" y="40" width="12" height="146" fill={MACHINE} />
+      <circle cx="42" cy="96" r="7" fill={GEAR} />
+      <Head x={196} y={58} />
+      <Bone x1={196} y1={70} x2={196} y2={128} />
+      <Bone x1={196} y1={128} x2={176} y2={186} />
+      <Bone x1={196} y1={128} x2={216} y2={186} />
+      <Bone x1={196} y1={88} x2={168} y2={100} x2b={214} y2b={96} />
+      <Bone x1={168} y1={100} x2={142} y2={100} x1b={214} y1b={96} x2b={248} y2b={96} />
+      <Bone x1={142} y1={100} x2={42} y2={96} x1b={248} y1b={96} stroke={GEAR} w={3} />
+      <Dot x={142} y={100} xb={248} yb={96} />
+      <Arrow d="M156 72 H236" markerId={markerId} />
+      <Label x={168} y={36} text="pres frem · hofte stille" />
     </g>
   );
 }
 
-function Goblet() {
+function Goblet({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="188" y="112" width="78" height="10" rx="3" fill="#3a4658" />
-      <rect x="198" y="122" width="8" height="34" fill="#3a4658" />
-      <rect x="248" y="122" width="8" height="34" fill="#3a4658" />
-      <g>
-        <g>
-          <Head x={118} y={40} />
-          <Bone x1={118} y1={50} x2={122} y2={92} />
-          <Bone x1={120} y1={68} x2={104} y2={84} />
-          <Bone x1={120} y1={68} x2={136} y2={84} />
-          <rect x="110" y="78" width="20" height="12" rx="3" fill="#6ec8ff" />
-          <Bone x1={122} y1={92} x2={104} y2={124} />
-          <Bone x1={122} y1={92} x2={146} y2={124} />
-          <Bone x1={104} y1={124} x2={100} y2={156} />
-          <Bone x1={146} y1={124} x2={154} y2={156} />
-          <animate attributeName="opacity" values="1;0;1" dur="2.4s" repeatCount="indefinite" />
-        </g>
-        <g opacity="0">
-          <Head x={168} y={62} />
-          <Bone x1={168} y1={72} x2={176} y2={108} />
-          <Bone x1={172} y1={86} x2={156} y2={100} />
-          <Bone x1={172} y1={86} x2={188} y2={100} />
-          <rect x="162" y="94" width="20" height="12" rx="3" fill="#6ec8ff" />
-          <Bone x1={176} y1={108} x2={150} y2={112} />
-          <Bone x1={176} y1={108} x2={188} y2={112} />
-          <Bone x1={150} y1={112} x2={146} y2={156} />
-          <Bone x1={188} y1={112} x2={196} y2={156} />
-          <animate attributeName="opacity" values="0;1;0" dur="2.4s" repeatCount="indefinite" />
-        </g>
-      </g>
-      <Arrow d="M70 68 V116" />
-      <Label x={28} y={40} text="sæt dig til bænk" />
-      <Label x={188} y={102} text="knæ følger tæer" />
+      <rect x="198" y="126" width="112" height="12" rx="3" fill={MACHINE} />
+      <rect x="210" y="138" width="10" height="48" fill={MACHINE} />
+      <rect x="286" y="138" width="10" height="48" fill={MACHINE} />
+      <Head x={124} y={40} xb={172} yb={68} />
+      <Bone x1={126} y1={52} x2={130} y2={108} x1b={174} y1b={80} x2b={198} y2b={118} />
+      <Bone x1={128} y1={70} x2={110} y2={92} x1b={180} y1b={96} x2b={164} y2b={90} />
+      <Bone x1={128} y1={70} x2={146} y2={92} x1b={180} y1b={96} x2b={196} y2b={90} />
+      <GearRect x={114} y={86} w={24} h={14} xb={168} yb={84} />
+      <Bone x1={130} y1={108} x2={122} y2={146} x1b={198} y1b={118} x2b={236} y2b={132} />
+      <Bone x1={122} y1={146} x2={118} y2={186} x1b={236} y1b={132} x2b={228} y2b={186} />
+      <Bone x1={118} y1={186} x2={100} y2={186} x1b={228} y1b={186} x2b={210} y2b={186} />
+      <Bone x1={118} y1={186} x2={136} y2={186} x1b={228} y1b={186} x2b={246} y2b={186} />
+      <Arrow d="M84 70 V126" markerId={markerId} />
+      <Label x={28} y={36} text="sæt dig til bænk" />
+      <Label x={248} y={168} text="knæ følger tæer" />
     </g>
   );
 }
 
-function HipThrust() {
+function HipThrust({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <rect x="42" y="108" width="78" height="12" rx="4" fill="#3a4658" />
-      <rect x="52" y="120" width="10" height="36" fill="#3a4658" />
-      <rect x="100" y="120" width="10" height="36" fill="#3a4658" />
-      <Head x={68} y={92} />
-      <Loop values="0 0; 0 -28; 0 0">
-        <Bone x1={78} y1={100} x2={156} y2={112} />
-        <Bone x1={156} y1={112} x2={198} y2={136} />
-        <Bone x1={198} y1={136} x2={198} y2={156} />
-        <Bone x1={198} y1={156} x2={214} y2={156} />
-      </Loop>
-      <Arrow d="M168 92 V48" />
-      <Label x={176} y={42} text="pres hofte op" />
+      <rect x="42" y="128" width="92" height="12" rx="4" fill={MACHINE} />
+      <rect x="54" y="140" width="12" height="46" fill={MACHINE} />
+      <rect x="108" y="140" width="12" height="46" fill={MACHINE} />
+      <Head x={68} y={112} />
+      <Bone x1={80} y1={120} x2={118} y2={128} />
+      <Bone x1={118} y1={128} x2={176} y2={156} x2b={188} y2b={118} />
+      <Bone x1={176} y1={156} x2={214} y2={168} x1b={188} y1b={118} x2b={214} y2b={148} />
+      <Bone x1={214} y1={168} x2={214} y2={186} x1b={214} y1b={148} />
+      <Bone x1={214} y1={186} x2={236} y2={186} x1b={214} y1b={186} />
+      <GearRect x={158} y={146} w={36} h={12} yb={108} />
+      <Arrow d="M196 112 V62" markerId={markerId} />
+      <Label x={206} y={54} text="pres hofte op" />
+      <Label x={42} y={36} text="skuldre på bænk" />
     </g>
   );
 }
 
-function BackExt() {
+function BackExt({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <path d="M70 150 L150 86" stroke="#3a4658" strokeWidth="12" strokeLinecap="round" />
-      <rect x="146" y="78" width="36" height="12" rx="4" fill="#3a4658" />
-      <Bone x1={168} y1={90} x2={214} y2={128} />
-      <Bone x1={214} y1={128} x2={214} y2={156} />
-      <Loop values="28 150 86; 0 150 86; 28 150 86" type="rotate">
-        <Head x={118} y={58} />
-        <Bone x1={126} y1={66} x2={150} y2={86} />
-      </Loop>
-      <Label x={28} y={40} text="løft til lige linje" />
+      <path d="M68 178 L184 94" stroke={MACHINE} strokeWidth="14" strokeLinecap="round" />
+      <rect x="176" y="86" width="48" height="14" rx="4" fill={MACHINE} />
+      <Bone x1={200} y1={100} x2={252} y2={152} />
+      <Bone x1={252} y1={152} x2={252} y2={186} />
+      <Bone x1={252} y1={186} x2={274} y2={186} />
+      <Head x={102} y={152} xb={128} yb={36} />
+      <Bone x1={114} y1={146} x2={188} y2={100} x1b={140} y1b={48} x2b={188} y2b={100} />
+      <Bone x1={128} y1={136} x2={108} y2={158} x1b={152} y1b={60} x2b={134} y2b={78} />
+      <Arrow d="M88 146 V86" markerId={markerId} />
+      <Label x={214} y={36} text="løft til lige linje" />
+      <Label x={214} y={54} text="stop før overstræk" />
     </g>
   );
 }
 
-function CalfRaise() {
+function CalfRaise({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <Loop values="0 0; 0 -18; 0 0">
-        <Head x={150} y={38} />
-        <Bone x1={150} y1={48} x2={150} y2={100} />
-        <Bone x1={150} y1={68} x2={128} y2={92} />
-        <Bone x1={150} y1={68} x2={172} y2={92} />
-        <Bone x1={150} y1={100} x2={142} y2={136} />
-        <Bone x1={150} y1={100} x2={160} y2={136} />
-        <Bone x1={142} y1={136} x2={132} y2={150} />
-        <Bone x1={160} y1={136} x2={172} y2={150} />
-      </Loop>
-      <path d="M124 156 H180" stroke="#6ec8ff" strokeWidth="4" strokeLinecap="round" />
-      <Arrow d="M214 140 V96" />
-      <Label x={200} y={88} text="løft hæl" />
+      <rect x="108" y="176" width="120" height="12" rx="3" fill={GEAR} />
+      <Head x={156} y={46} xb={162} yb={28} />
+      <Bone x1={158} y1={58} x2={164} y2={112} x1b={164} y1b={40} x2b={170} y2b={94} />
+      <Bone x1={162} y1={76} x2={142} y2={104} x1b={168} y1b={58} x2b={148} y2b={86} />
+      <Bone x1={164} y1={112} x2={158} y2={150} x1b={170} y1b={94} x2b={168} y2b={128} />
+      <Bone x1={158} y1={150} x2={150} y2={176} x1b={168} y1b={128} x2b={146} y2b={158} />
+      <Bone x1={150} y1={176} x2={196} y2={176} x1b={146} y1b={158} x2b={196} y2b={176} />
+      <Dot x={150} y={176} xb={146} yb={158} r={5} />
+      <Arrow d="M236 168 V112" markerId={markerId} />
+      <Label x={224} y={102} text="løft hæl" />
     </g>
   );
 }
 
-function DeadBug() {
+function DeadBug({ markerId }: { markerId: string }) {
   return (
     <g>
-      <Defs />
-      <Head x={62} y={100} />
-      <Bone x1={72} y1={104} x2={176} y2={104} />
-      <Bone x1={108} y1={104} x2={108} y2={74} />
-      <Bone x1={150} y1={104} x2={150} y2={132} />
-      <Bone x1={150} y1={132} x2={168} y2={132} />
-      <Loop values="0 0; 0 -20; 0 0">
-        <Bone x1={128} y1={104} x2={128} y2={76} />
-      </Loop>
-      <Loop values="0 0; 30 0; 0 0">
-        <Bone x1={176} y1={104} x2={206} y2={104} />
-        <Bone x1={206} y1={104} x2={206} y2={128} />
-      </Loop>
-      <Label x={28} y={40} text="lænd i gulvet · modsat arm og ben" />
+      <Head x={70} y={118} />
+      <Bone x1={82} y1={124} x2={196} y2={124} />
+      <Bone x1={118} y1={124} x2={118} y2={86} />
+      <Bone x1={168} y1={124} x2={168} y2={156} />
+      <Bone x1={168} y1={156} x2={188} y2={156} />
+      <Bone x1={142} y1={124} x2={142} y2={88} y2b={62} />
+      <Bone x1={196} y1={124} x2={228} y2={124} x2b={268} y2b={124} />
+      <Bone x1={228} y1={124} x2={228} y2={150} x1b={268} y1b={124} x2b={286} y2b={150} />
+      <path d="M96 132 H188" stroke={AMBER} strokeWidth="2" strokeDasharray="5 5">
+        <animate attributeName="opacity" values="0.35;1;0.35" dur={DUR} repeatCount="indefinite" />
+      </path>
+      <Arrow d="M248 108 H292" markerId={markerId} />
+      <Label x={28} y={36} text="lænd i gulvet" />
+      <Label x={28} y={54} text="modsat arm og ben" />
     </g>
   );
 }
