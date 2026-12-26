@@ -61,6 +61,22 @@ export type StrengthPoint = {
   volume: number;
 };
 
+export type AppleWorkout = {
+  id: string;
+  source: "apple_workout";
+  workoutType: string;
+  durationMinutes: number | null;
+  calories: number | null;
+  startedAt: string;
+  endedAt: string | null;
+  avgHeartRate: number | null;
+  distanceKm: number | null;
+  notes: string | null;
+  localDate: string;
+  isoYear: number;
+  isoWeek: number;
+};
+
 export type BootstrapPayload = {
   viewerName: string;
   simulated: boolean;
@@ -68,6 +84,8 @@ export type BootstrapPayload = {
   activeSession: SessionRecord | null;
   weekSessions: SessionRecord[];
   history: SessionRecord[];
+  weekAppleWorkouts: AppleWorkout[];
+  appleWorkoutHistory: AppleWorkout[];
   bodyLogs: BodyLog[];
   previousByExercise: Record<string, PreviousPerformance>;
   strengthByExercise: Record<string, StrengthPoint[]>;
