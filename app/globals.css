@@ -83,11 +83,32 @@ button {
 }
 
 .qr-code {
-  width: 220px;
-  height: 220px;
+  display: block;
+  width: min(240px, 100%);
+  height: auto;
+  margin: 4px auto;
   border-radius: 16px;
   background: #fff;
-  padding: 8px;
+  padding: 10px;
+}
+
+.totp-secret {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  background: #0d1218;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.totp-secret span {
+  white-space: nowrap;
 }
 
 .brand {

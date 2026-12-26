@@ -13,6 +13,17 @@ export function LoginForm() {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function copySecret() {
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+    } catch {
+      setError("Kunne ikke kopiere nøglen. Markér den og kopiér manuelt.");
+    }
+  }
 
   async function submitPassword(event: FormEvent) {
     event.preventDefault();
@@ -113,9 +124,20 @@ export function LoginForm() {
                 Scan QR-koden i Apple Adgangskoder, Google Authenticator eller 1Password, og indtast
                 derefter den 6-cifrede kode for at aktivere 2FA.
               </p>
-              {qrDataUrl ? <img className="qr-code" src={qrDataUrl} alt="QR-kode til Authenticator" /> : null}
-              <p className="muted">Manuel nøgle</p>
-              <p className="sync-url">{secret}</p>
+              {qrDataUrl ? (
+                <img className="qr-code" src={qrDataUrl} alt="QR-kode til Authenticator" />
+              ) : (
+                <p className="error">QR-koden kunne ikke vises. Brug den manuelle nøgle i stedet.</p>
+              )}
+              <p className="muted">Manuel Base32-nøgle</p>
+              <p className="totp-secret">
+                {secret.match(/.{1,4}/g)?.map((group, index) => (
+                  <span key={`${index}-${group}`}>{group}</span>
+                ))}
+              </p>
+              <button className="secondary" type="button" onClick={() => void copySecret()}>
+                {copied ? "Nøgle kopieret" : "Kopiér nøgle"}
+              </button>
             </>
           ) : (
             <p className="muted">Indtast den 6-cifrede kode fra din Authenticator-app.</p>
