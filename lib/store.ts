@@ -13,7 +13,7 @@ import type {
   SessionRecord,
   StrengthPoint,
 } from "./types";
-import type { VerifiedIdentity } from "../cursor/identity";
+import { APP_OWNER } from "./auth";
 
 type SessionRow = {
   id: string;
@@ -60,8 +60,27 @@ type AppleWorkoutRow = {
 const APPLE_OWNER_META = "apple_workout_owner";
 const PENDING_APPLE_OWNER = "pending:apple_workout";
 
-export function ownerKey(identity: VerifiedIdentity): string {
-  return `${identity.stage}:${identity.sub}`;
+export function ownerKey(): string {
+  return APP_OWNER;
+}
+
+async function adoptExistingOwnerData(): Promise<void> {
+  await sql("update workout_sessions set owner_key = $1 where owner_key <> $1", [APP_OWNER]);
+  await sql("update body_logs set owner_key = $1 where owner_key <> $1", [APP_OWNER]);
+  await sql("update apple_workouts set owner_key = $1 where owner_key <> $1", [APP_OWNER]);
+  const existing = await sql<{ owner_key: string; height_cm: string | number; weekly_goal: number }>(
+    "select owner_key, height_cm, weekly_goal from profiles where owner_key <> $1 order by created_at asc limit 1",
+    [APP_OWNER],
+  );
+  const current = await sql<{ owner_key: string }>("select owner_key from profiles where owner_key = $1", [APP_OWNER]);
+  if (current.length === 0 && existing[0]) {
+    await sql(
+      `insert into profiles (owner_key, height_cm, weekly_goal)
+       values ($1, $2, $3)
+       on conflict (owner_key) do nothing`,
+      [APP_OWNER, existing[0].height_cm, existing[0].weekly_goal],
+    );
+  }
 }
 
 function asDate(value: string | Date): string {
@@ -592,8 +611,9 @@ export async function saveAppleWorkout(
   return { workout: created, duplicate: false };
 }
 
-export async function bootstrap(identity: VerifiedIdentity): Promise<BootstrapPayload> {
-  const owner = ownerKey(identity);
+export async function bootstrap(): Promise<BootstrapPayload> {
+  await adoptExistingOwnerData();
+  const owner = ownerKey();
   const profile = await ensureUser(owner);
   await claimAppleWorkoutOwner(owner);
   const today = copenhagenToday();
@@ -608,8 +628,8 @@ export async function bootstrap(identity: VerifiedIdentity): Promise<BootstrapPa
       listBodyLogs(owner),
     ]);
   return {
-    viewerName: identity.kind === "person" ? identity.name : identity.name,
-    simulated: identity.simulated,
+    viewerName: "Morten",
+    simulated: false,
     profile,
     activeSession,
     weekSessions,

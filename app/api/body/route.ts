@@ -1,4 +1,4 @@
-import { requireIdentity } from "@/cursor/identity";
+import { requireSession } from "@/lib/auth";
 import { error, json, readJson } from "@/lib/http";
 import { addBodyLog, ownerKey } from "@/lib/store";
 import { parseDate, parseNote, parseOptionalNumber, parseWeight } from "@/lib/validate";
@@ -6,8 +6,8 @@ import { parseDate, parseNote, parseOptionalNumber, parseWeight } from "@/lib/va
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const body = (await readJson(request)) as Record<string, unknown>;
     const loggedOn = parseDate(body.loggedOn);
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     if (!loggedOn || weightKg == null || muscleMassKg === undefined || bodyFatPct === undefined || note === undefined) {
       return error("Tjek felterne og prøv igen", 400);
     }
-    const log = await addBodyLog(ownerKey(identity), {
+    const log = await addBodyLog(ownerKey(), {
       loggedOn,
       weightKg,
       muscleMassKg,

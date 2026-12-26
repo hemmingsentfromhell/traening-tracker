@@ -1,4 +1,4 @@
-import { requireIdentity } from "@/cursor/identity";
+import { requireSession } from "@/lib/auth";
 import { error, json } from "@/lib/http";
 import { completeSession, ownerKey } from "@/lib/store";
 import { parseId } from "@/lib/validate";
@@ -6,13 +6,13 @@ import { parseId } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+  const denied = await requireSession(request);
+  if (denied) return denied;
   const { id: rawId } = await context.params;
   const id = parseId(rawId);
   if (!id) return error("Ugyldigt id", 400);
   try {
-    const session = await completeSession(ownerKey(identity), id);
+    const session = await completeSession(ownerKey(), id);
     return json(session);
   } catch (err) {
     const status = typeof err === "object" && err && "status" in err ? Number(err.status) : 500;

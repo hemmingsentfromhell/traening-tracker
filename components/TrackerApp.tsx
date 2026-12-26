@@ -35,6 +35,10 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+  if (response.status === 401) {
+    window.location.href = "/login";
+    throw new Error("Log ind for at fortsætte");
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || "Noget gik galt");
@@ -182,16 +186,25 @@ export function TrackerApp() {
           </div>
           <p className="muted">4 dage · knævenligt · ret ryg</p>
         </div>
-        <div className={`save-pill ${saveState === "saved" ? "ok" : ""}`}>
-          {saveState === "saving" ? "Gemmer…" : saveState === "error" ? "Ikke gemt" : saveState === "saved" ? "Gemt" : "Klar"}
+        <div className="topbar-actions">
+          <div className={`save-pill ${saveState === "saved" ? "ok" : ""}`}>
+            {saveState === "saving" ? "Gemmer…" : saveState === "error" ? "Ikke gemt" : saveState === "saved" ? "Gemt" : "Klar"}
+          </div>
+          <button
+            className="secondary logout-btn"
+            onClick={async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              window.location.href = "/login";
+            }}
+          >
+            Log ud
+          </button>
         </div>
       </header>
 
-      {data.simulated ? (
-        <p className="banner" style={{ marginBottom: 12 }}>
-          Lokal forhåndsvisning med simuleret bruger. Den udgivne app kræver Grok Bot-login.
-        </p>
-      ) : null}
+      <p className="banner" style={{ marginBottom: 12 }}>
+        2FA er aktiv. Sessionen huskes på denne enhed i op til 90 dage, hvis “Husk mig” var slået til.
+      </p>
       {error ? <p className="error">{error}</p> : null}
 
       {tab === "idag" ? (

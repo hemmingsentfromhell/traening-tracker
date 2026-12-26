@@ -60,6 +60,36 @@ button {
   margin-bottom: 16px;
 }
 
+.topbar-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.logout-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.login-shell {
+  padding-bottom: 32px;
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-code {
+  width: 220px;
+  height: 220px;
+  border-radius: 16px;
+  background: #fff;
+  padding: 8px;
+}
+
 .brand {
   font-family: var(--font-display), sans-serif;
   font-size: 1.7rem;
