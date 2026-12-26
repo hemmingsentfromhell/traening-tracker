@@ -1,4 +1,4 @@
-import { requireIdentity } from "@/cursor/identity";
+import { requireSession } from "@/lib/auth";
 import { error, json, readJson } from "@/lib/http";
 import { ownerKey, startSession } from "@/lib/store";
 import { parseDayId } from "@/lib/validate";
@@ -6,13 +6,13 @@ import { parseDayId } from "@/lib/validate";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const body = (await readJson(request)) as { dayId?: unknown };
     const dayId = parseDayId(body.dayId);
     if (!dayId) return error("Ugyldig træningsdag", 400);
-    const session = await startSession(ownerKey(identity), dayId);
+    const session = await startSession(ownerKey(), dayId);
     return json(session, 201);
   } catch (err) {
     const status = typeof err === "object" && err && "status" in err ? Number(err.status) : 500;

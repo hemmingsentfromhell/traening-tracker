@@ -60,6 +60,57 @@ button {
   margin-bottom: 16px;
 }
 
+.topbar-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.logout-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.login-shell {
+  padding-bottom: 32px;
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-code {
+  display: block;
+  width: min(240px, 100%);
+  height: auto;
+  margin: 4px auto;
+  border-radius: 16px;
+  background: #fff;
+  padding: 10px;
+}
+
+.totp-secret {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  background: #0d1218;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.totp-secret span {
+  white-space: nowrap;
+}
+
 .brand {
   font-family: var(--font-display), sans-serif;
   font-size: 1.7rem;

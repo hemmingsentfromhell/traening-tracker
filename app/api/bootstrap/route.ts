@@ -1,14 +1,14 @@
-import { requireIdentity } from "@/cursor/identity";
+import { requireSession } from "@/lib/auth";
 import { error, json } from "@/lib/http";
 import { bootstrap } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
-    return json(await bootstrap(identity));
+    return json(await bootstrap());
   } catch {
     return error("Kunne ikke hente data", 500);
   }
