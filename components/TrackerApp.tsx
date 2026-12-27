@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   CartesianGrid,
   Line,
@@ -15,6 +15,12 @@ import { addDays, formatDanishDate, mondayOfIsoWeek, WEEKDAY_LABELS } from "@/li
 import { ExerciseDemo } from "@/components/ExerciseDemo";
 import { PROGRAM, getDay, type DayPlan, type Exercise } from "@/lib/program";
 import { bmi, countSteps, readyForMoreWeight } from "@/lib/progress";
+import {
+  CARDIO_MACHINES,
+  cardioSummary,
+  type CardioLog,
+  type CardioMachineId,
+} from "@/lib/cardio";
 import type {
   AppleWorkout,
   BodyLog,
@@ -290,14 +296,48 @@ function WorkoutView({
   const { done, total } = countSteps(day, progress);
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   const [kgDrafts, setKgDrafts] = useState<Record<string, string>>({});
+  const [expandedDone, setExpandedDone] = useState<Record<string, boolean>>({});
 
   function patch(partial: Partial<SessionProgress>) {
     onChange({ ...progress, ...partial });
   }
 
+  function patchCardio(slot: "warmup" | "cardio" | "intervals", next: Partial<CardioLog>) {
+    const current = progress[slot] ?? {
+      machine: null,
+      minutes: null,
+      done: false,
+      source: null,
+      calories: null,
+    };
+    const log: CardioLog = {
+      ...current,
+      ...next,
+      source: next.source ?? current.source ?? "manual",
+      calories: next.calories !== undefined ? next.calories : next.minutes != null || next.machine !== undefined ? null : current.calories,
+    };
+    if (log.done) {
+      setExpandedDone((currentDone) => ({ ...currentDone, [slot]: false }));
+    }
+    const doneKey = slot === "warmup" ? "warmupDone" : slot === "cardio" ? "cardioDone" : "intervalsDone";
+    onChange({
+      ...progress,
+      [slot]: log,
+      [doneKey]: log.done,
+    });
+  }
+
+  function exerciseDone(exercise: Exercise) {
+    const sets = progress.exercises[exercise.id]?.sets ?? [];
+    return sets.length > 0 && sets.every((set) => set.done);
+  }
+
   function updateSet(exerciseId: string, index: number, next: Partial<SetLog>) {
     const current = progress.exercises[exerciseId];
     const sets = current.sets.map((set, i) => (i === index ? { ...set, ...next } : set));
+    if (sets.length > 0 && sets.every((set) => set.done)) {
+      setExpandedDone((currentDone) => ({ ...currentDone, [exerciseId]: false }));
+    }
     onChange({
       ...progress,
       exercises: { ...progress.exercises, [exerciseId]: { sets } },
@@ -323,6 +363,13 @@ function WorkoutView({
     if (parsed != null) updateSet(exerciseId, index, { kg: parsed });
   }
 
+  const completedCount =
+    (progress.warmup?.done ? 1 : 0) +
+    day.exercises.filter((exercise) => exerciseDone(exercise)).length +
+    (day.intervals && progress.intervals?.done ? 1 : 0) +
+    (day.cardio && progress.cardio?.done ? 1 : 0) +
+    (day.stretch && progress.stretchDone ? 1 : 0);
+
   return (
     <div className="stack">
       <div className="progress-wrap">
@@ -341,117 +388,327 @@ function WorkoutView({
 
       <RestTimer />
 
-      <BlockCard
-        title={day.warmup.title}
-        detail={day.warmup.detail}
-        done={progress.warmupDone}
-        onToggle={() => patch({ warmupDone: !progress.warmupDone })}
-      />
-
-      {day.exercises.length > 0 ? <h2 className="section-title">Styrke</h2> : null}
-      {day.exercises.map((exercise) => {
-        const sets = progress.exercises[exercise.id]?.sets ?? [];
-        const prev = previous[exercise.id];
-        const ready = readyForMoreWeight(exercise, sets);
-        return (
-          <section key={exercise.id} className="card exercise">
-            <h3>{exercise.name}</h3>
-            <ExerciseDemo exerciseId={exercise.id} compact />
-            <p className="muted">
-              {exercise.sets} sæt ×{" "}
-              {exercise.kind === "timed"
-                ? `${exercise.secondsMin}–${exercise.secondsMax} sek`
-                : `${exercise.repsMin}${exercise.repsMax && exercise.repsMax !== exercise.repsMin ? `–${exercise.repsMax}` : ""} reps`}
-              {exercise.perSide ? " pr. side" : ""}
-            </p>
-            {exercise.note ? <p className="note">{exercise.note}</p> : null}
-            {prev ? <p className="prev">Sidst ({formatDanishDate(prev.date)}): {formatPrev(exercise, prev.sets)}</p> : null}
-            {ready ? <div className="badge">Klar til +vægt næste gang!</div> : null}
-            {sets.map((set, index) => (
-              <div key={index} className={`set-row ${exercise.kind === "timed" || exercise.kind === "bodyweight" ? "timed" : ""}`}>
-                <span className="set-label">S{index + 1}</span>
-                {exercise.kind === "weighted" ? (
-                  <input
-                    className="field"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-label={`${exercise.name} sæt ${index + 1} kg`}
-                    placeholder="kg"
-                    value={kgInputValue(exercise.id, index, set.kg)}
-                    onChange={(event) => updateKg(exercise.id, index, event.target.value)}
-                  />
-                ) : null}
-                {exercise.kind === "timed" ? (
-                  <input
-                    className="field"
-                    type="text"
-                    inputMode="numeric"
-                    aria-label={`${exercise.name} sæt ${index + 1} sekunder`}
-                    placeholder="sek"
-                    value={set.seconds ?? ""}
-                    onChange={(event) =>
-                      updateSet(exercise.id, index, {
-                        seconds: event.target.value === "" ? null : Number(event.target.value),
-                      })
-                    }
-                  />
-                ) : (
-                  <input
-                    className="field"
-                    type="text"
-                    inputMode="numeric"
-                    aria-label={`${exercise.name} sæt ${index + 1} reps`}
-                    placeholder="reps"
-                    value={set.reps ?? ""}
-                    onChange={(event) =>
-                      updateSet(exercise.id, index, {
-                        reps: event.target.value === "" ? null : Number(event.target.value),
-                      })
-                    }
-                  />
-                )}
-                <button
-                  className={`check-btn ${set.done ? "done" : ""}`}
-                  aria-label={`Kryds sæt ${index + 1} af`}
-                  onClick={() => updateSet(exercise.id, index, { done: !set.done })}
-                >
-                  {set.done ? "✓" : "○"}
-                </button>
-              </div>
-            ))}
-          </section>
-        );
-      })}
-
-      {day.intervals ? (
-        <BlockCard
-          title={day.intervals.title}
-          detail={day.intervals.detail}
-          done={progress.intervalsDone}
-          onToggle={() => patch({ intervalsDone: !progress.intervalsDone })}
-        />
-      ) : null}
-      {day.cardio ? (
-        <BlockCard
-          title={day.cardio.title}
-          detail={day.cardio.detail}
-          done={progress.cardioDone}
-          onToggle={() => patch({ cardioDone: !progress.cardioDone })}
-        />
-      ) : null}
-      {day.stretch ? (
-        <BlockCard
-          title={day.stretch.title}
-          detail={day.stretch.detail}
-          done={progress.stretchDone}
-          onToggle={() => patch({ stretchDone: !progress.stretchDone })}
-        />
+      {renderWorkoutItems(false)}
+      {completedCount > 0 ? (
+        <div className="done-section">
+          <div className="done-divider">Færdige øvelser ({completedCount})</div>
+          {renderWorkoutItems(true)}
+        </div>
       ) : null}
 
       <button className="primary full" onClick={onFinish}>
         Afslut træning
       </button>
+    </div>
+  );
+
+  function renderWorkoutItems(completedOnly: boolean) {
+    const items: ReactNode[] = [];
+    const warmupDone = Boolean(progress.warmup?.done);
+    if (warmupDone === completedOnly) {
+      items.push(
+        renderCollapsible(
+          "warmup",
+          day.warmup.title,
+          cardioSummary(progress.warmup, day.warmup.minutes),
+          warmupDone,
+          <CardioCard
+            key="warmup-card"
+            title={day.warmup.title}
+            detail={day.warmup.detail}
+            log={progress.warmup}
+            onChange={(next) => patchCardio("warmup", next)}
+          />,
+        ),
+      );
+    }
+
+    if (!completedOnly && day.exercises.length > 0) {
+      items.push(
+        <h2 key="styrke" className="section-title">
+          Styrke
+        </h2>,
+      );
+    }
+
+    for (const exercise of day.exercises) {
+      const doneExercise = exerciseDone(exercise);
+      if (doneExercise !== completedOnly) continue;
+      const sets = progress.exercises[exercise.id]?.sets ?? [];
+      items.push(
+        renderCollapsible(
+          exercise.id,
+          exercise.name,
+          `${sets.filter((set) => set.done).length}/${exercise.sets} sæt`,
+          doneExercise,
+          <ExerciseCard
+            key={`${exercise.id}-card`}
+            exercise={exercise}
+            sets={sets}
+            previous={previous[exercise.id]}
+            kgInputValue={kgInputValue}
+            updateKg={updateKg}
+            updateSet={updateSet}
+          />,
+        ),
+      );
+    }
+
+    if (day.intervals) {
+      const intervalsDone = Boolean(progress.intervals?.done);
+      if (intervalsDone === completedOnly) {
+        items.push(
+          renderCollapsible(
+            "intervals",
+            day.intervals.title,
+            cardioSummary(progress.intervals, day.intervals.minutes),
+            intervalsDone,
+            <CardioCard
+              key="intervals-card"
+              title={day.intervals.title}
+              detail={day.intervals.detail}
+              log={progress.intervals}
+              onChange={(next) => patchCardio("intervals", next)}
+            />,
+          ),
+        );
+      }
+    }
+
+    if (day.cardio) {
+      const cardioDone = Boolean(progress.cardio?.done);
+      if (cardioDone === completedOnly) {
+        items.push(
+          renderCollapsible(
+            "cardio",
+            day.cardio.title,
+            cardioSummary(progress.cardio, day.cardio.minutes),
+            cardioDone,
+            <CardioCard
+              key="cardio-card"
+              title={day.cardio.title}
+              detail={day.cardio.detail}
+              log={progress.cardio}
+              onChange={(next) => patchCardio("cardio", next)}
+            />,
+          ),
+        );
+      }
+    }
+
+    if (day.stretch) {
+      if (progress.stretchDone === completedOnly) {
+        items.push(
+          renderCollapsible(
+            "stretch",
+            day.stretch.title,
+            day.stretch.detail,
+            progress.stretchDone,
+            <BlockCard
+              key="stretch-card"
+              title={day.stretch.title}
+              detail={day.stretch.detail}
+              done={progress.stretchDone}
+              onToggle={() => {
+                const nextDone = !progress.stretchDone;
+                if (nextDone) setExpandedDone((currentDone) => ({ ...currentDone, stretch: false }));
+                patch({ stretchDone: nextDone });
+              }}
+            />,
+          ),
+        );
+      }
+    }
+
+    return items;
+  }
+
+  function renderCollapsible(
+    id: string,
+    title: string,
+    summary: string,
+    completed: boolean,
+    expanded: ReactNode,
+  ) {
+    if (!completed) return expanded;
+    const open = Boolean(expandedDone[id]);
+    return (
+      <div key={id} className="stack">
+        <button
+          className="done-row"
+          onClick={() => setExpandedDone((current) => ({ ...current, [id]: !current[id] }))}
+        >
+          <span>
+            <strong>{title}</strong>
+            <span className="muted"> · {summary}</span>
+          </span>
+          <span>✓</span>
+        </button>
+        {open ? expanded : null}
+      </div>
+    );
+  }
+
+}
+
+function ExerciseCard({
+  exercise,
+  sets,
+  previous,
+  kgInputValue,
+  updateKg,
+  updateSet,
+}: {
+  exercise: Exercise;
+  sets: SetLog[];
+  previous: BootstrapPayload["previousByExercise"][string] | undefined;
+  kgInputValue: (exerciseId: string, index: number, kg: number | null) => string;
+  updateKg: (exerciseId: string, index: number, raw: string) => void;
+  updateSet: (exerciseId: string, index: number, next: Partial<SetLog>) => void;
+}) {
+  const ready = readyForMoreWeight(exercise, sets);
+  return (
+    <section className="card exercise">
+      <h3>{exercise.name}</h3>
+      <ExerciseDemo exerciseId={exercise.id} compact />
+      <p className="muted">
+        {exercise.sets} sæt ×{" "}
+        {exercise.kind === "timed"
+          ? `${exercise.secondsMin}–${exercise.secondsMax} sek`
+          : `${exercise.repsMin}${exercise.repsMax && exercise.repsMax !== exercise.repsMin ? `–${exercise.repsMax}` : ""} reps`}
+        {exercise.perSide ? " pr. side" : ""}
+      </p>
+      {exercise.note ? <p className="note">{exercise.note}</p> : null}
+      {previous ? <p className="prev">Sidst ({formatDanishDate(previous.date)}): {formatPrev(exercise, previous.sets)}</p> : null}
+      {ready ? <div className="badge">Klar til +vægt næste gang!</div> : null}
+      {sets.map((set, index) => (
+        <div key={index} className={`set-row ${exercise.kind === "timed" || exercise.kind === "bodyweight" ? "timed" : ""}`}>
+          <span className="set-label">S{index + 1}</span>
+          {exercise.kind === "weighted" ? (
+            <input
+              className="field"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={`${exercise.name} sæt ${index + 1} kg`}
+              placeholder="kg"
+              value={kgInputValue(exercise.id, index, set.kg)}
+              onChange={(event) => updateKg(exercise.id, index, event.target.value)}
+            />
+          ) : null}
+          {exercise.kind === "timed" ? (
+            <input
+              className="field"
+              type="text"
+              inputMode="numeric"
+              aria-label={`${exercise.name} sæt ${index + 1} sekunder`}
+              placeholder="sek"
+              value={set.seconds ?? ""}
+              onChange={(event) =>
+                updateSet(exercise.id, index, {
+                  seconds: event.target.value === "" ? null : Number(event.target.value),
+                })
+              }
+            />
+          ) : (
+            <input
+              className="field"
+              type="text"
+              inputMode="numeric"
+              aria-label={`${exercise.name} sæt ${index + 1} reps`}
+              placeholder="reps"
+              value={set.reps ?? ""}
+              onChange={(event) =>
+                updateSet(exercise.id, index, {
+                  reps: event.target.value === "" ? null : Number(event.target.value),
+                })
+              }
+            />
+          )}
+          <button
+            className={`check-btn ${set.done ? "done" : ""}`}
+            aria-label={`Kryds sæt ${index + 1} af`}
+            onClick={() => updateSet(exercise.id, index, { done: !set.done })}
+          >
+            {set.done ? "✓" : "○"}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CardioCard({
+  title,
+  detail,
+  log,
+  onChange,
+}: {
+  title: string;
+  detail: string;
+  log: CardioLog | undefined;
+  onChange: (next: Partial<CardioLog>) => void;
+}) {
+  const current = log ?? { machine: null, minutes: null, done: false, source: null, calories: null };
+  const [minutesDraft, setMinutesDraft] = useState(formatDecimalInput(current.minutes));
+
+  useEffect(() => {
+    setMinutesDraft(formatDecimalInput(current.minutes));
+  }, [current.minutes]);
+
+  return (
+    <div className="card stack">
+      <div className="check-row">
+        <div>
+          <strong>{title}</strong>
+          <p className="muted">{detail}</p>
+          {current.source === "apple_watch" ? <span className="badge badge-apple">Apple Watch</span> : null}
+        </div>
+        <button
+          className={`check-btn ${current.done ? "done" : ""}`}
+          onClick={() => onChange({ done: !current.done, source: current.source })}
+          aria-label={`Kryds ${title} af`}
+        >
+          {current.done ? "✓" : "○"}
+        </button>
+      </div>
+      <div className="chip-wrap">
+        {CARDIO_MACHINES.map((machine) => (
+          <button
+            key={machine.id}
+            className={`chip ${current.machine === machine.id ? "on" : ""}`}
+            onClick={() =>
+              onChange({
+                machine: current.machine === machine.id ? null : (machine.id as CardioMachineId),
+                source: "manual",
+              })
+            }
+          >
+            {machine.label}
+          </button>
+        ))}
+      </div>
+      <label>
+        Minutter
+        <input
+          className="field"
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={minutesDraft}
+          onChange={(event) => {
+            const raw = event.target.value;
+            if (!isDecimalDraft(raw)) return;
+            setMinutesDraft(raw);
+            if (raw.trim() === "") {
+              onChange({ minutes: null, source: "manual" });
+              return;
+            }
+            const parsed = parseDecimal(raw);
+            if (parsed != null) onChange({ minutes: parsed, source: "manual" });
+          }}
+        />
+      </label>
     </div>
   );
 }
@@ -712,7 +969,11 @@ function AppleWorkoutCard({ workout }: { workout: AppleWorkout }) {
 function HistoryDetails({ day, session }: { day: DayPlan; session: SessionRecord }) {
   return (
     <div style={{ marginTop: 12 }} className="stack">
-      <p className="muted">Opvarmning: {session.progress.warmupDone ? "krydset af" : "ikke krydset af"}</p>
+      <p className="muted">
+        Opvarmning: {session.progress.warmupDone ? "krydset af" : "ikke krydset af"}
+        {session.progress.warmup ? ` · ${cardioSummary(session.progress.warmup)}` : ""}
+        {session.progress.warmup?.source === "apple_watch" ? " · Apple Watch" : ""}
+      </p>
       {day.exercises.map((exercise) => (
         <div key={exercise.id}>
           <strong>{exercise.name}</strong>
@@ -720,9 +981,19 @@ function HistoryDetails({ day, session }: { day: DayPlan; session: SessionRecord
         </div>
       ))}
       {day.intervals ? (
-        <p className="muted">Intervaller: {session.progress.intervalsDone ? "krydset af" : "ikke krydset af"}</p>
+        <p className="muted">
+          Intervaller: {session.progress.intervalsDone ? "krydset af" : "ikke krydset af"}
+          {session.progress.intervals ? ` · ${cardioSummary(session.progress.intervals)}` : ""}
+          {session.progress.intervals?.source === "apple_watch" ? " · Apple Watch" : ""}
+        </p>
       ) : null}
-      {day.cardio ? <p className="muted">Kondition: {session.progress.cardioDone ? "krydset af" : "ikke krydset af"}</p> : null}
+      {day.cardio ? (
+        <p className="muted">
+          Afslutning: {session.progress.cardioDone ? "krydset af" : "ikke krydset af"}
+          {session.progress.cardio ? ` · ${cardioSummary(session.progress.cardio)}` : ""}
+          {session.progress.cardio?.source === "apple_watch" ? " · Apple Watch" : ""}
+        </p>
+      ) : null}
       {day.stretch ? (
         <p className="muted">Udstrækning: {session.progress.stretchDone ? "krydset af" : "ikke krydset af"}</p>
       ) : null}
@@ -1050,7 +1321,8 @@ function AppleWorkoutSyncCard() {
       <p className="muted">
         JSON-felter: workoutType, durationMinutes, calories, startedAt, endedAt, avgHeartRate,
         distanceKm, weightKg, muscleMassKg, notes. Tal må gerne komme som tekst, fx “55 min” eller
-        “126,5”.
+        “126,5”. Kondition fra Apple Watch på samme dag som en styrketræning kobles til opvarmning
+        eller afslutning i stedet for at tælle dobbelt.
       </p>
     </div>
   );

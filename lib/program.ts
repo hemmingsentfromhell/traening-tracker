@@ -17,6 +17,8 @@ export type Block = {
   id: string;
   title: string;
   detail: string;
+  minutes?: number;
+  selectableCardio?: boolean;
 };
 
 export type DayPlan = {
@@ -44,6 +46,8 @@ export const PROGRAM: DayPlan[] = [
       id: "warmup",
       title: "Opvarmning",
       detail: "Crosstrainer eller cykel (5–10 min)",
+      minutes: 8,
+      selectableCardio: true,
     },
     exercises: [
       {
@@ -53,7 +57,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
-        note: "Fødderne højt på pladen – skåner knæene",
+        note: "Technogym siddende benpres. Fødderne højt på pladen – skåner knæene",
       },
       {
         id: "d1-baenkpres",
@@ -62,6 +66,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Justerbar Technogym-bænk",
       },
       {
         id: "d1-lat-pulldown",
@@ -70,15 +75,16 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
-        note: "Træk skulderbladene godt ned og sammen",
+        note: "Technogym kabeltårn. Træk skulderbladene godt ned og sammen",
       },
       {
         id: "d1-leg-curl",
-        name: "Siddende eller liggende leg curl",
+        name: "Siddende leg curl",
         sets: 3,
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Technogym siddende leg curl",
       },
       {
         id: "d1-face-pulls",
@@ -87,7 +93,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 12,
         repsMax: 15,
         kind: "weighted",
-        note: "Guld for ret ryg og åbne skuldre",
+        note: "Technogym kabeltårn. Guld for ret ryg og åbne skuldre",
       },
       {
         id: "d1-planke",
@@ -101,8 +107,10 @@ export const PROGRAM: DayPlan[] = [
     ],
     cardio: {
       id: "cardio",
-      title: "Kondition",
+      title: "Afslutning",
       detail: "Gang på løbebånd med hældning (20 min, 3,5–4,5 km/t, 8–12%)",
+      minutes: 20,
+      selectableCardio: true,
     },
   },
   {
@@ -116,12 +124,17 @@ export const PROGRAM: DayPlan[] = [
       id: "warmup",
       title: "Opvarmning",
       detail: "Let cykling eller crosstrainer (5 min)",
+      minutes: 5,
+      selectableCardio: true,
     },
     exercises: [],
     intervals: {
       id: "intervals",
       title: "Intervaller",
-      detail: "1 min hård cykling / 2 min let tempo, 8–10 runder + 5 min nedkøling (30–35 min)",
+      detail:
+        "Technogym motionscykel, Concept2-romaskine eller StairMaster. 1 min hård / 2 min let, 8–10 runder + 5 min nedkøling (30–35 min)",
+      minutes: 32,
+      selectableCardio: true,
     },
     stretch: {
       id: "stretch",
@@ -139,15 +152,18 @@ export const PROGRAM: DayPlan[] = [
       id: "warmup",
       title: "Opvarmning",
       detail: "Crosstrainer (5–10 min)",
+      minutes: 8,
+      selectableCardio: true,
     },
     exercises: [
       {
         id: "d3-roning",
-        name: "Siddende kabelroning eller bryststøttet roning",
+        name: "Roning",
         sets: 3,
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Kabelroning (lav trisse) eller håndvægtsroning med brystet støttet på skråbænk",
       },
       {
         id: "d3-skulderpres",
@@ -156,15 +172,16 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
-        note: "Siddende med rygstøtte",
+        note: "Siddende med rygstøtte på justerbar Technogym-bænk",
       },
       {
         id: "d3-bagskulder",
-        name: "Reverse pec deck eller bagskulder-flyes",
+        name: "Cable reverse flyes (bagskuldre)",
         sets: 3,
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Technogym kabeltårn: trisser i skulderhøjde, krydset greb (evt. direkte i kuglen/stroppen), låst let bøj i albuerne, før albuerne ud/bagud, 1 sek pause yderst",
       },
       {
         id: "d3-triceps",
@@ -173,6 +190,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Technogym kabeltårn",
       },
       {
         id: "d3-biceps",
@@ -190,13 +208,15 @@ export const PROGRAM: DayPlan[] = [
         repsMax: 12,
         perSide: true,
         kind: "weighted",
-        note: "Stabil core til ret ryg",
+        note: "Technogym kabeltårn. Stabil core til ret ryg",
       },
     ],
     cardio: {
       id: "cardio",
-      title: "Kondition",
+      title: "Afslutning",
       detail: "Indendørs cykling i jævnt moderat tempo / Zone 2 (20 min)",
+      minutes: 20,
+      selectableCardio: true,
     },
   },
   {
@@ -209,6 +229,8 @@ export const PROGRAM: DayPlan[] = [
       id: "warmup",
       title: "Opvarmning",
       detail: "Cykel eller let gang (5–10 min)",
+      minutes: 8,
+      selectableCardio: true,
     },
     exercises: [
       {
@@ -218,7 +240,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
-        note: "Sæt dig kontrolleret ned til bænk – skåner knæene",
+        note: "Justerbar Technogym-bænk. Sæt dig kontrolleret ned – skåner knæene",
       },
       {
         id: "d4-hip-thrust",
@@ -227,6 +249,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "Justerbar Technogym-bænk",
       },
       {
         id: "d4-back-ext",
@@ -235,7 +258,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "bodyweight",
-        note: "Styrker lænd, balder og holdning",
+        note: "Technogym 45°-rygstrækbænk. Technogym lændemaskine er et godt alternativ, hvis lænden føles træt",
       },
       {
         id: "d4-calf",
@@ -244,6 +267,7 @@ export const PROGRAM: DayPlan[] = [
         repsMin: 8,
         repsMax: 12,
         kind: "weighted",
+        note: "På kanten af Reebok-steppen eller direkte i Technogym benpres-maskinen",
       },
       {
         id: "d4-dead-bug",
@@ -257,8 +281,10 @@ export const PROGRAM: DayPlan[] = [
     ],
     cardio: {
       id: "cardio",
-      title: "Kondition",
+      title: "Afslutning",
       detail: "Crosstrainer eller løbebåndsgang (20 min)",
+      minutes: 20,
+      selectableCardio: true,
     },
   },
 ];

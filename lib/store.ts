@@ -14,6 +14,7 @@ import type {
   StrengthPoint,
 } from "./types";
 import { APP_OWNER } from "./auth";
+import { mapAppleCardioMachine } from "./cardio";
 
 type SessionRow = {
   id: string;
@@ -451,14 +452,9 @@ export async function claimAppleWorkoutOwner(owner: string): Promise<void> {
 }
 
 export async function resolveAppleWorkoutOwner(): Promise<string> {
-  const claimed = await readMeta(APPLE_OWNER_META);
-  if (claimed) return claimed;
-  const profiles = await sql<{ owner_key: string }>("select owner_key from profiles order by created_at asc limit 2");
-  if (profiles.length === 1) {
-    await writeMeta(APPLE_OWNER_META, profiles[0].owner_key);
-    return profiles[0].owner_key;
-  }
-  return PENDING_APPLE_OWNER;
+  await adoptExistingOwnerData();
+  await writeMeta(APPLE_OWNER_META, APP_OWNER);
+  return APP_OWNER;
 }
 
 export async function listAppleWorkouts(owner: string, limit = 80): Promise<AppleWorkout[]> {
@@ -466,7 +462,7 @@ export async function listAppleWorkouts(owner: string, limit = 80): Promise<Appl
     `select id, source, workout_type, duration_minutes, calories, started_at, ended_at,
             avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week
      from apple_workouts
-     where owner_key = $1
+     where owner_key = $1 and linked_session_id is null
      order by started_at desc
      limit $2`,
     [owner, limit],
@@ -483,7 +479,7 @@ export async function listWeekAppleWorkouts(
     `select id, source, workout_type, duration_minutes, calories, started_at, ended_at,
             avg_heart_rate, distance_km, notes, local_date, iso_year, iso_week
      from apple_workouts
-     where owner_key = $1 and iso_year = $2 and iso_week = $3
+     where owner_key = $1 and iso_year = $2 and iso_week = $3 and linked_session_id is null
      order by started_at asc`,
     [owner, isoYear, isoWeek],
   );
@@ -580,7 +576,9 @@ export async function saveAppleWorkout(
     );
     await upsertBodyFromAppleWorkout(owner, input);
     const updated = await findAppleWorkout(owner, input.startedAt, input.workoutType);
-    return { workout: updated ?? existing, duplicate: true };
+    const workout = updated ?? existing;
+    const linked = await linkAppleCardioToStrengthSession(owner, workout, input);
+    return { workout: linked ?? workout, duplicate: true };
   }
 
   const id = crypto.randomUUID();
@@ -608,7 +606,61 @@ export async function saveAppleWorkout(
   await upsertBodyFromAppleWorkout(owner, input);
   const created = await findAppleWorkout(owner, input.startedAt, input.workoutType);
   if (!created) throw new Error("apple workout missing after insert");
-  return { workout: created, duplicate: false };
+  const linked = await linkAppleCardioToStrengthSession(owner, created, input);
+  return { workout: linked ?? created, duplicate: false };
+}
+
+async function findSameDayStrengthSession(owner: string, localDate: string): Promise<SessionRecord | null> {
+  const rows = await sql<SessionRow>(
+    `select id, day_id, status, progress, started_at, completed_at, local_date, iso_year, iso_week
+     from workout_sessions
+     where owner_key = $1 and local_date = $2 and day_id in (1, 3, 4)
+     order by case when status = 'in_progress' then 0 else 1 end, started_at desc
+     limit 1`,
+    [owner, localDate],
+  );
+  return rows[0] ? mapSession(rows[0]) : null;
+}
+
+async function linkAppleCardioToStrengthSession(
+  owner: string,
+  workout: AppleWorkout,
+  input: AppleWorkoutInput,
+): Promise<AppleWorkout | null> {
+  const machine = mapAppleCardioMachine(input.workoutType);
+  if (!machine) return null;
+  const session = await findSameDayStrengthSession(owner, input.localDate);
+  if (!session) return null;
+
+  const warmupEmpty = !session.progress.warmup.done && !session.progress.warmup.machine;
+  const shortOrBefore =
+    (input.durationMinutes != null && input.durationMinutes <= 12) ||
+    input.startedAt.getTime() <= new Date(session.startedAt).getTime() + 12 * 60 * 1000;
+  const slot: "warmup" | "cardio" = warmupEmpty && shortOrBefore ? "warmup" : "cardio";
+  const nextLog = {
+    machine,
+    minutes: input.durationMinutes,
+    done: true,
+    source: "apple_watch" as const,
+    calories: input.calories,
+  };
+  const progress = {
+    ...session.progress,
+    [slot]: nextLog,
+    warmupDone: slot === "warmup" ? true : session.progress.warmupDone,
+    cardioDone: slot === "cardio" ? true : session.progress.cardioDone,
+  };
+  await sql(
+    `update workout_sessions set progress = $3::jsonb where owner_key = $1 and id = $2`,
+    [owner, session.id, JSON.stringify(normalizeProgress(session.dayId, progress))],
+  );
+  await sql(
+    `update apple_workouts
+     set linked_session_id = $3, linked_slot = $4, updated_at = now()
+     where owner_key = $1 and id = $2`,
+    [owner, workout.id, session.id, slot],
+  );
+  return workout;
 }
 
 export async function bootstrap(): Promise<BootstrapPayload> {
