@@ -1,7 +1,9 @@
+import { parseDecimal } from "./decimal";
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseDayId(value: unknown): number | null {
-  const n = typeof value === "number" ? value : Number(value);
+  const n = parseDecimal(value);
   if (n === 1 || n === 2 || n === 3 || n === 4) return n;
   return null;
 }
@@ -17,8 +19,8 @@ export function parseDate(value: unknown): string | null {
 }
 
 export function parseWeight(value: unknown): number | null {
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n) || n < 30 || n > 400) return null;
+  const n = parseDecimal(value);
+  if (n == null || n < 30 || n > 400) return null;
   return Math.round(n * 10) / 10;
 }
 
@@ -28,8 +30,8 @@ export function parseOptionalNumber(
   max: number,
 ): number | null | undefined {
   if (value == null || value === "") return null;
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n) || n < min || n > max) return undefined;
+  const n = parseDecimal(value);
+  if (n == null || n < min || n > max) return undefined;
   return Math.round(n * 10) / 10;
 }
 
@@ -42,13 +44,13 @@ export function parseNote(value: unknown): string | null | undefined {
 }
 
 export function parseHeight(value: unknown): number | null {
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n) || n < 120 || n > 230) return null;
+  const n = parseDecimal(value);
+  if (n == null || n < 120 || n > 230) return null;
   return Math.round(n * 10) / 10;
 }
 
 export function parseWeeklyGoal(value: unknown): number | null {
-  const n = typeof value === "number" ? value : Number(value);
+  const n = parseDecimal(value);
   if (n === 3 || n === 4) return n;
   return null;
 }

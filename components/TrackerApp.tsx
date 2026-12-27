@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatDecimalInput, isDecimalDraft, parseDecimal } from "@/lib/decimal";
 import { addDays, formatDanishDate, mondayOfIsoWeek, WEEKDAY_LABELS } from "@/lib/dates";
 import { ExerciseDemo } from "@/components/ExerciseDemo";
 import { PROGRAM, getDay, type DayPlan, type Exercise } from "@/lib/program";
@@ -288,6 +289,7 @@ function WorkoutView({
   const progress = session.progress;
   const { done, total } = countSteps(day, progress);
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  const [kgDrafts, setKgDrafts] = useState<Record<string, string>>({});
 
   function patch(partial: Partial<SessionProgress>) {
     onChange({ ...progress, ...partial });
@@ -300,6 +302,25 @@ function WorkoutView({
       ...progress,
       exercises: { ...progress.exercises, [exerciseId]: { sets } },
     });
+  }
+
+  function kgDraftKey(exerciseId: string, index: number) {
+    return `${exerciseId}:${index}`;
+  }
+
+  function kgInputValue(exerciseId: string, index: number, kg: number | null) {
+    return kgDrafts[kgDraftKey(exerciseId, index)] ?? formatDecimalInput(kg);
+  }
+
+  function updateKg(exerciseId: string, index: number, raw: string) {
+    if (!isDecimalDraft(raw)) return;
+    setKgDrafts((current) => ({ ...current, [kgDraftKey(exerciseId, index)]: raw }));
+    if (raw.trim() === "") {
+      updateSet(exerciseId, index, { kg: null });
+      return;
+    }
+    const parsed = parseDecimal(raw);
+    if (parsed != null) updateSet(exerciseId, index, { kg: parsed });
   }
 
   return (
@@ -352,20 +373,19 @@ function WorkoutView({
                 {exercise.kind === "weighted" ? (
                   <input
                     className="field"
+                    type="text"
                     inputMode="decimal"
+                    autoComplete="off"
                     aria-label={`${exercise.name} sæt ${index + 1} kg`}
                     placeholder="kg"
-                    value={set.kg ?? ""}
-                    onChange={(event) =>
-                      updateSet(exercise.id, index, {
-                        kg: event.target.value === "" ? null : Number(event.target.value),
-                      })
-                    }
+                    value={kgInputValue(exercise.id, index, set.kg)}
+                    onChange={(event) => updateKg(exercise.id, index, event.target.value)}
                   />
                 ) : null}
                 {exercise.kind === "timed" ? (
                   <input
                     className="field"
+                    type="text"
                     inputMode="numeric"
                     aria-label={`${exercise.name} sæt ${index + 1} sekunder`}
                     placeholder="sek"
@@ -379,6 +399,7 @@ function WorkoutView({
                 ) : (
                   <input
                     className="field"
+                    type="text"
                     inputMode="numeric"
                     aria-label={`${exercise.name} sæt ${index + 1} reps`}
                     placeholder="reps"
@@ -864,17 +885,17 @@ function BodyForm({
   onSaved: () => Promise<void>;
 }) {
   const [loggedOn, setLoggedOn] = useState(editing?.loggedOn ?? today);
-  const [weightKg, setWeightKg] = useState(editing ? String(editing.weightKg) : "");
-  const [muscleMassKg, setMuscleMassKg] = useState(editing?.muscleMassKg != null ? String(editing.muscleMassKg) : "");
-  const [bodyFatPct, setBodyFatPct] = useState(editing?.bodyFatPct != null ? String(editing.bodyFatPct) : "");
+  const [weightKg, setWeightKg] = useState(editing ? formatDecimalInput(editing.weightKg) : "");
+  const [muscleMassKg, setMuscleMassKg] = useState(editing?.muscleMassKg != null ? formatDecimalInput(editing.muscleMassKg) : "");
+  const [bodyFatPct, setBodyFatPct] = useState(editing?.bodyFatPct != null ? formatDecimalInput(editing.bodyFatPct) : "");
   const [note, setNote] = useState(editing?.note ?? "");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoggedOn(editing?.loggedOn ?? today);
-    setWeightKg(editing ? String(editing.weightKg) : "");
-    setMuscleMassKg(editing?.muscleMassKg != null ? String(editing.muscleMassKg) : "");
-    setBodyFatPct(editing?.bodyFatPct != null ? String(editing.bodyFatPct) : "");
+    setWeightKg(editing ? formatDecimalInput(editing.weightKg) : "");
+    setMuscleMassKg(editing?.muscleMassKg != null ? formatDecimalInput(editing.muscleMassKg) : "");
+    setBodyFatPct(editing?.bodyFatPct != null ? formatDecimalInput(editing.bodyFatPct) : "");
     setNote(editing?.note ?? "");
   }, [editing, today]);
 
@@ -882,11 +903,18 @@ function BodyForm({
     event.preventDefault();
     setError(null);
     try {
+      const parsedWeight = parseDecimal(weightKg);
+      const parsedMuscle = muscleMassKg.trim() === "" ? null : parseDecimal(muscleMassKg);
+      const parsedFat = bodyFatPct.trim() === "" ? null : parseDecimal(bodyFatPct);
+      if (parsedWeight == null || (muscleMassKg.trim() !== "" && parsedMuscle == null) || (bodyFatPct.trim() !== "" && parsedFat == null)) {
+        setError("Tjek tallene og prøv igen. Brug fx 126,8.");
+        return;
+      }
       const payload = {
         loggedOn,
-        weightKg: Number(weightKg),
-        muscleMassKg: muscleMassKg === "" ? null : Number(muscleMassKg),
-        bodyFatPct: bodyFatPct === "" ? null : Number(bodyFatPct),
+        weightKg: parsedWeight,
+        muscleMassKg: parsedMuscle,
+        bodyFatPct: parsedFat,
         note,
       };
       if (editing) {
@@ -908,9 +936,9 @@ function BodyForm({
     <form className="card form-grid" onSubmit={submit}>
       <h3>{editing ? "Rediger måling" : "Log vægt & muskelmasse"}</h3>
       <input className="field" type="date" value={loggedOn} onChange={(event) => setLoggedOn(event.target.value)} required />
-      <input className="field" inputMode="decimal" placeholder="Vægt (kg)" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} required />
-      <input className="field" inputMode="decimal" placeholder="Muskelmasse (kg), valgfri" value={muscleMassKg} onChange={(event) => setMuscleMassKg(event.target.value)} />
-      <input className="field" inputMode="decimal" placeholder="Fedtprocent, valgfri" value={bodyFatPct} onChange={(event) => setBodyFatPct(event.target.value)} />
+      <input className="field" type="text" inputMode="decimal" autoComplete="off" placeholder="Vægt (kg)" value={weightKg} onChange={(event) => isDecimalDraft(event.target.value) && setWeightKg(event.target.value)} required />
+      <input className="field" type="text" inputMode="decimal" autoComplete="off" placeholder="Muskelmasse (kg), valgfri" value={muscleMassKg} onChange={(event) => isDecimalDraft(event.target.value) && setMuscleMassKg(event.target.value)} />
+      <input className="field" type="text" inputMode="decimal" autoComplete="off" placeholder="Fedtprocent, valgfri" value={bodyFatPct} onChange={(event) => isDecimalDraft(event.target.value) && setBodyFatPct(event.target.value)} />
       <input className="field" placeholder="Note, fx Wegovy-dosis eller energi" value={note} onChange={(event) => setNote(event.target.value)} />
       {error ? <p className="error">{error}</p> : null}
       <button className="primary" type="submit">
