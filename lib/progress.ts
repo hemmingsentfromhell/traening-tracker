@@ -1,3 +1,4 @@
+import { parseDecimal } from "./decimal";
 import { getDay, type DayPlan, type Exercise } from "./program";
 import type { PreviousSet, SessionProgress, SetLog, StrengthPoint } from "./types";
 
@@ -115,15 +116,15 @@ export function normalizeProgress(dayId: number, raw: unknown): SessionProgress 
 
 function clampNumber(value: unknown, min: number, max: number): number | null {
   if (value == null || value === "") return null;
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return null;
+  const n = parseDecimal(value);
+  if (n == null) return null;
   return Math.min(max, Math.max(min, Math.round(n * 10) / 10));
 }
 
 function clampInt(value: unknown, min: number, max: number): number | null {
   if (value == null || value === "") return null;
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return null;
+  const n = parseDecimal(value);
+  if (n == null) return null;
   return Math.min(max, Math.max(min, Math.round(n)));
 }
 

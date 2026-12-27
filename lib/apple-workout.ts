@@ -1,4 +1,5 @@
 import { copenhagenToday, isoWeekFromDate } from "./dates";
+import { normalizeDecimalString, parseDecimal } from "./decimal";
 import { parseOptionalNumber, parseWeight } from "./validate";
 
 export type AppleWorkoutInput = {
@@ -21,19 +22,15 @@ const TYPE_MAX = 80;
 const NOTES_MAX = 200;
 
 export function parseFlexibleNumber(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const direct = parseDecimal(value);
+  if (direct != null) return direct;
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const compact = trimmed.replace(/\s+/g, "");
-  const withDot =
-    compact.includes(",") && !compact.includes(".")
-      ? compact.replace(",", ".")
-      : compact.replace(/,/g, "");
-  const match = withDot.match(/-?\d+(?:\.\d+)?/);
+  const compact = normalizeDecimalString(trimmed);
+  const match = compact.match(/-?(?:\d+(?:\.\d+)?|\.\d+)/);
   if (!match) return null;
-  const n = Number(match[0]);
-  return Number.isFinite(n) ? n : null;
+  return parseDecimal(match[0]);
 }
 
 function parseTimestamp(value: unknown): Date | null {
