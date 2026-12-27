@@ -1,3 +1,4 @@
+import { emptyCardio, isCardioMachine, type CardioLog } from "./cardio";
 import { parseDecimal } from "./decimal";
 import { getDay, type DayPlan, type Exercise } from "./program";
 import type { PreviousSet, SessionProgress, SetLog, StrengthPoint } from "./types";
@@ -23,6 +24,9 @@ export function emptyProgress(day: DayPlan): SessionProgress {
     cardioDone: false,
     intervalsDone: false,
     stretchDone: false,
+    warmup: emptyCardio(day.warmup.minutes ?? null),
+    cardio: emptyCardio(day.cardio?.minutes ?? null),
+    intervals: emptyCardio(day.intervals?.minutes ?? null),
     exercises,
   };
 }
@@ -92,9 +96,16 @@ export function normalizeProgress(dayId: number, raw: unknown): SessionProgress 
   const base = emptyProgress(day);
   if (!raw || typeof raw !== "object") return base;
   const input = raw as Partial<SessionProgress>;
-  base.warmupDone = Boolean(input.warmupDone);
-  base.cardioDone = Boolean(input.cardioDone);
-  base.intervalsDone = Boolean(input.intervalsDone);
+  base.warmup = normalizeCardio(input.warmup, Boolean(input.warmupDone), day.warmup.minutes ?? null);
+  base.cardio = normalizeCardio(input.cardio, Boolean(input.cardioDone), day.cardio?.minutes ?? null);
+  base.intervals = normalizeCardio(
+    input.intervals,
+    Boolean(input.intervalsDone),
+    day.intervals?.minutes ?? null,
+  );
+  base.warmupDone = base.warmup.done;
+  base.cardioDone = base.cardio.done;
+  base.intervalsDone = base.intervals.done;
   base.stretchDone = Boolean(input.stretchDone);
   for (const exercise of day.exercises) {
     const incoming = input.exercises?.[exercise.id]?.sets;
@@ -112,6 +123,22 @@ export function normalizeProgress(dayId: number, raw: unknown): SessionProgress 
     };
   }
   return base;
+}
+
+function normalizeCardio(raw: unknown, fallbackDone: boolean, defaultMinutes: number | null): CardioLog {
+  const base = emptyCardio(defaultMinutes);
+  if (!raw || typeof raw !== "object") {
+    return { ...base, done: fallbackDone };
+  }
+  const input = raw as Partial<CardioLog>;
+  const minutes = clampNumber(input.minutes, 0, 300);
+  return {
+    machine: isCardioMachine(input.machine) ? input.machine : null,
+    minutes: minutes ?? defaultMinutes,
+    done: input.done == null ? fallbackDone : Boolean(input.done),
+    source: input.source === "apple_watch" || input.source === "manual" ? input.source : null,
+    calories: clampNumber(input.calories, 0, 20000),
+  };
 }
 
 function clampNumber(value: unknown, min: number, max: number): number | null {

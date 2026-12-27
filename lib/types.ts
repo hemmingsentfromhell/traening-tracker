@@ -1,3 +1,5 @@
+import type { CardioLog } from "./cardio";
+
 export type SetLog = {
   kg: number | null;
   reps: number | null;
@@ -14,6 +16,9 @@ export type SessionProgress = {
   cardioDone: boolean;
   intervalsDone: boolean;
   stretchDone: boolean;
+  warmup: CardioLog;
+  cardio: CardioLog;
+  intervals: CardioLog;
   exercises: Record<string, ExerciseProgress>;
 };
 

@@ -388,6 +388,46 @@ button {
   border-color: var(--lime);
 }
 
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.done-section {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.done-divider {
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.done-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: #12171e;
+  border: 1px solid #2a333e;
+  color: #8b98a6;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.done-row strong {
+  color: #b7c2ce;
+  font-weight: 600;
+}
+
 .nav {
   position: fixed;
   left: 0;
